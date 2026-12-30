@@ -1,16 +1,28 @@
 import { formatNaira } from '@shared/formatNaira';
 import type { Product } from '@shared/types';
 import { useEffect, useState } from 'react';
+import { getContrastTextColor, getSafeAccentColor } from '../../lib/theme';
+import { QuantityStepper } from './QuantityStepper';
 
 interface ProductQuickViewSheetProps {
   product: Product | null;
   vendorName: string;
+  accentColor: string;
+  quantity: number;
+  onAdd: (productId: string) => void;
+  onIncrement: (productId: string) => void;
+  onDecrement: (productId: string) => void;
   onClose: () => void;
 }
 
 export function ProductQuickViewSheet({
   product,
   vendorName,
+  accentColor,
+  quantity,
+  onAdd,
+  onIncrement,
+  onDecrement,
   onClose,
 }: ProductQuickViewSheetProps) {
   const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
@@ -41,6 +53,8 @@ export function ProductQuickViewSheet({
   }
 
   const showImage = Boolean(product.image_url) && failedImageUrl !== product.image_url;
+  const safeAccent = getSafeAccentColor(accentColor);
+  const accentText = getContrastTextColor(safeAccent);
 
   return (
     <div
@@ -111,7 +125,7 @@ export function ProductQuickViewSheet({
             )}
           </div>
 
-          <div className="space-y-3 p-5">
+          <div className="space-y-3 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold tracking-wide text-stone-500 uppercase">
                 {product.category}
@@ -143,19 +157,57 @@ export function ProductQuickViewSheet({
 
             <p className="border-t border-stone-100 pt-3 text-xs leading-relaxed text-stone-500">
               {product.in_stock
-                ? `Live price from ${vendorName}. Cart & WhatsApp checkout are coming in the next slice.`
+                ? `Live price from ${vendorName}. Add to your order and confirm delivery in one tap.`
                 : `This item is currently marked out of stock by ${vendorName}.`}
             </p>
 
             <div className="pt-1">
-              <button
-                id="quick-view-done-button"
-                type="button"
-                onClick={onClose}
-                className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-stone-900 px-4 text-sm font-semibold text-white transition-colors hover:bg-stone-800 active:scale-[0.99]"
-              >
-                Close
-              </button>
+              {!product.in_stock ? (
+                <button
+                  id="quick-view-out-of-stock"
+                  type="button"
+                  disabled
+                  className="inline-flex min-h-12 w-full cursor-not-allowed items-center justify-center rounded-xl bg-stone-100 px-4 text-sm font-semibold text-stone-400"
+                >
+                  Currently Out of Stock
+                </button>
+              ) : quantity > 0 ? (
+                <div className="flex items-center gap-3">
+                  <QuantityStepper
+                    quantity={quantity}
+                    productName={product.name}
+                    accentColor={accentColor}
+                    idPrefix={`quick-view-qty-${product.id}`}
+                    onIncrement={() => onIncrement(product.id)}
+                    onDecrement={() => onDecrement(product.id)}
+                  />
+                  <button
+                    id="quick-view-done-button"
+                    type="button"
+                    onClick={onClose}
+                    style={{ backgroundColor: safeAccent, color: accentText }}
+                    className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-bold shadow-xs transition-opacity hover:opacity-95 active:scale-[0.99]"
+                  >
+                    <span>Done</span>
+                    <span className="font-price opacity-90">
+                      · {formatNaira(product.price_ngn * quantity)}
+                    </span>
+                  </button>
+                </div>
+              ) : (
+                <button
+                  id="quick-view-add-button"
+                  type="button"
+                  onClick={() => onAdd(product.id)}
+                  style={{ backgroundColor: safeAccent, color: accentText }}
+                  className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold shadow-xs transition-opacity hover:opacity-95 active:scale-[0.99]"
+                >
+                  <span>Add to Order</span>
+                  <span className="font-price opacity-90">
+                    · {formatNaira(product.price_ngn)}
+                  </span>
+                </button>
+              )}
             </div>
           </div>
         </div>

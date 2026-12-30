@@ -2,12 +2,24 @@ import { formatNaira } from '@shared/formatNaira';
 import type { Product, StoreResponse } from '@shared/types';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
+import { CheckoutDrawer, type ResolvedCartItem } from '../components/storefront/CheckoutDrawer';
 import { ProductCard } from '../components/storefront/ProductCard';
 import { ProductQuickViewSheet } from '../components/storefront/ProductQuickViewSheet';
+import { StickyCartBar } from '../components/storefront/StickyCartBar';
 import { StorefrontFilters } from '../components/storefront/StorefrontFilters';
 import { StorefrontHeader } from '../components/storefront/StorefrontHeader';
 import { StorefrontSkeleton } from '../components/storefront/StorefrontSkeleton';
 import { ApiError, fetchStore } from '../lib/api';
+import {
+  loadBuyerProfile,
+  loadSlugCart,
+  reconcileCartWithProducts,
+  saveBuyerProfile,
+  saveSlugCart,
+  type StoredBuyerProfile,
+  type StoredCartItem,
+  upsertCartItem,
+} from '../lib/cartStorage';
 
 type LoadState =
   | { status: 'loading' }
@@ -32,6 +44,15 @@ function StorefrontView({ slug }: StorefrontViewProps) {
   const [inStockOnly, setInStockOnly] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
 
+  const [storedCart, setStoredCart] = useState<StoredCartItem[]>(() =>
+    slug ? loadSlugCart(slug) : [],
+  );
+  const [removedNoticeCount, setRemovedNoticeCount] = useState(0);
+  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
+  const [selectedZoneLabel, setSelectedZoneLabel] = useState('');
+  const [orderNotes, setOrderNotes] = useState('');
+  const [buyerProfile, setBuyerProfile] = useState<StoredBuyerProfile>(() => loadBuyerProfile());
+
   useEffect(() => {
     if (!slug) {
       return;
@@ -42,6 +63,24 @@ function StorefrontView({ slug }: StorefrontViewProps) {
     fetchStore(slug, controller.signal)
       .then((store) => {
         setLoadState({ status: 'ready', store });
+
+        const savedCart = loadSlugCart(slug);
+        const { validItems, removedCount } = reconcileCartWithProducts(savedCart, store.products);
+        if (removedCount > 0) {
+          saveSlugCart(slug, validItems);
+          setRemovedNoticeCount(removedCount);
+        }
+        setStoredCart(validItems);
+
+        setSelectedZoneLabel((currentZone) => {
+          if (
+            currentZone &&
+            store.vendor.delivery_zones.some((zone) => zone.label === currentZone)
+          ) {
+            return currentZone;
+          }
+          return store.vendor.delivery_zones[0]?.label ?? '';
+        });
       })
       .catch((error: unknown) => {
         if (error instanceof DOMException && error.name === 'AbortError') {
@@ -75,7 +114,41 @@ function StorefrontView({ slug }: StorefrontViewProps) {
     };
   }, [loadState]);
 
-  const products = loadState.status === 'ready' ? loadState.store.products : [];
+  const products = useMemo(
+    () => (loadState.status === 'ready' ? loadState.store.products : []),
+    [loadState],
+  );
+
+  const productsById = useMemo(
+    () => new Map(products.map((product) => [product.id, product])),
+    [products],
+  );
+
+  const resolvedCartItems = useMemo<ResolvedCartItem[]>(() => {
+    const resolved: ResolvedCartItem[] = [];
+    for (const item of storedCart) {
+      const product = productsById.get(item.productId);
+      if (product && product.in_stock) {
+        resolved.push({ product, qty: item.qty });
+      }
+    }
+    return resolved;
+  }, [storedCart, productsById]);
+
+  const cartQtyById = useMemo(
+    () => new Map(resolvedCartItems.map((entry) => [entry.product.id, entry.qty])),
+    [resolvedCartItems],
+  );
+
+  const totalCartItems = useMemo(
+    () => resolvedCartItems.reduce((sum, entry) => sum + entry.qty, 0),
+    [resolvedCartItems],
+  );
+
+  const cartSubtotal = useMemo(
+    () => resolvedCartItems.reduce((sum, entry) => sum + entry.product.price_ngn * entry.qty, 0),
+    [resolvedCartItems],
+  );
 
   const categories = useMemo(() => {
     const unique = new Set<string>();
@@ -116,6 +189,52 @@ function StorefrontView({ slug }: StorefrontViewProps) {
     searchQuery.trim() || selectedCategory !== 'All' || inStockOnly,
   );
 
+  const updateCart = useCallback(
+    (updater: (prev: StoredCartItem[]) => StoredCartItem[]) => {
+      setStoredCart((prev) => {
+        const next = updater(prev);
+        if (slug) {
+          saveSlugCart(slug, next);
+        }
+        return next;
+      });
+    },
+    [slug],
+  );
+
+  const handleAddToCart = useCallback(
+    (productId: string) => {
+      const product = productsById.get(productId);
+      if (!product || !product.in_stock) {
+        return;
+      }
+      updateCart((prev) => {
+        const currentQty = prev.find((item) => item.productId === productId)?.qty ?? 0;
+        return upsertCartItem(prev, productId, currentQty + 1);
+      });
+    },
+    [productsById, updateCart],
+  );
+
+  const handleDecrementFromCart = useCallback(
+    (productId: string) => {
+      updateCart((prev) => {
+        const currentQty = prev.find((item) => item.productId === productId)?.qty ?? 0;
+        return upsertCartItem(prev, productId, currentQty - 1);
+      });
+    },
+    [updateCart],
+  );
+
+  const handleClearCart = useCallback(() => {
+    updateCart(() => []);
+  }, [updateCart]);
+
+  const handleBuyerProfileChange = useCallback((next: StoredBuyerProfile) => {
+    setBuyerProfile(next);
+    saveBuyerProfile(next);
+  }, []);
+
   const handleClearFilters = useCallback(() => {
     setSearchQuery('');
     setSelectedCategory('All');
@@ -129,6 +248,15 @@ function StorefrontView({ slug }: StorefrontViewProps) {
 
   const handleCloseQuickView = useCallback(() => {
     setSelectedProduct(null);
+  }, []);
+
+  const handleOpenCheckout = useCallback(() => {
+    setSelectedProduct(null);
+    setIsCheckoutOpen(true);
+  }, []);
+
+  const handleCloseCheckout = useCallback(() => {
+    setIsCheckoutOpen(false);
   }, []);
 
   if (loadState.status === 'loading') {
@@ -207,6 +335,7 @@ function StorefrontView({ slug }: StorefrontViewProps) {
   }
 
   const { vendor } = loadState.store;
+  const hasCartBar = totalCartItems > 0 && !isCheckoutOpen;
 
   return (
     <div className="flex min-h-dvh flex-col bg-stone-50 text-stone-900">
@@ -230,6 +359,30 @@ function StorefrontView({ slug }: StorefrontViewProps) {
       ) : null}
 
       <main className="mx-auto w-full max-w-2xl flex-1 px-4 pt-4 pb-10">
+        {removedNoticeCount > 0 ? (
+          <div
+            role="status"
+            className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-950"
+          >
+            <span>
+              {removedNoticeCount}{' '}
+              {removedNoticeCount === 1
+                ? 'unavailable item was removed'
+                : 'unavailable items were removed'}{' '}
+              from your saved order.
+            </span>
+            <button
+              id="dismiss-reconciliation-notice"
+              type="button"
+              onClick={() => setRemovedNoticeCount(0)}
+              aria-label="Dismiss notice"
+              className="inline-flex min-h-11 shrink-0 items-center rounded-lg px-2.5 font-semibold text-amber-900 hover:bg-amber-100"
+            >
+              Dismiss
+            </button>
+          </div>
+        ) : null}
+
         {products.length === 0 ? (
           <section className="rounded-2xl border border-stone-200 bg-white px-5 py-12 text-center shadow-xs">
             <h2 className="font-display text-lg font-bold tracking-tight text-stone-900">
@@ -281,7 +434,12 @@ function StorefrontView({ slug }: StorefrontViewProps) {
                 <ProductCard
                   key={product.id}
                   product={product}
+                  quantity={cartQtyById.get(product.id) ?? 0}
+                  accentColor={vendor.accent_color}
                   onSelect={setSelectedProduct}
+                  onAdd={handleAddToCart}
+                  onIncrement={handleAddToCart}
+                  onDecrement={handleDecrementFromCart}
                 />
               ))}
             </div>
@@ -313,7 +471,11 @@ function StorefrontView({ slug }: StorefrontViewProps) {
         ) : null}
       </main>
 
-      <footer className="border-t border-stone-200/80 bg-white py-5">
+      <footer
+        className={`border-t border-stone-200/80 bg-white py-5 ${
+          hasCartBar ? 'pb-24' : ''
+        }`}
+      >
         <div className="mx-auto flex max-w-2xl items-center justify-between px-4 text-xs text-stone-500">
           <span>{vendor.name}</span>
           <Link to="/" className="font-medium text-stone-600 transition-colors hover:text-stone-950">
@@ -325,8 +487,40 @@ function StorefrontView({ slug }: StorefrontViewProps) {
       <ProductQuickViewSheet
         product={selectedProduct}
         vendorName={vendor.name}
+        accentColor={vendor.accent_color}
+        quantity={selectedProduct ? (cartQtyById.get(selectedProduct.id) ?? 0) : 0}
+        onAdd={handleAddToCart}
+        onIncrement={handleAddToCart}
+        onDecrement={handleDecrementFromCart}
         onClose={handleCloseQuickView}
       />
+
+      {hasCartBar ? (
+        <StickyCartBar
+          itemCount={totalCartItems}
+          subtotal={cartSubtotal}
+          accentColor={vendor.accent_color}
+          onReviewOrder={handleOpenCheckout}
+        />
+      ) : null}
+
+      {isCheckoutOpen ? (
+        <CheckoutDrawer
+          vendor={vendor}
+          items={resolvedCartItems}
+          subtotal={cartSubtotal}
+          selectedZoneLabel={selectedZoneLabel}
+          onSelectZone={setSelectedZoneLabel}
+          buyerProfile={buyerProfile}
+          onBuyerProfileChange={handleBuyerProfileChange}
+          orderNotes={orderNotes}
+          onOrderNotesChange={setOrderNotes}
+          onIncrementItem={handleAddToCart}
+          onDecrementItem={handleDecrementFromCart}
+          onClearCart={handleClearCart}
+          onClose={handleCloseCheckout}
+        />
+      ) : null}
     </div>
   );
 }
