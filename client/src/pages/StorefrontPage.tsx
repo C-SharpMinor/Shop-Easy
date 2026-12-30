@@ -1,7 +1,7 @@
 import { formatNaira } from '@shared/formatNaira';
-import type { Product, StoreResponse } from '@shared/types';
+import type { CreateOrderRequest, Product, StoreResponse } from '@shared/types';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { CheckoutDrawer, type ResolvedCartItem } from '../components/storefront/CheckoutDrawer';
 import { ProductCard } from '../components/storefront/ProductCard';
 import { ProductQuickViewSheet } from '../components/storefront/ProductQuickViewSheet';
@@ -9,7 +9,7 @@ import { StickyCartBar } from '../components/storefront/StickyCartBar';
 import { StorefrontFilters } from '../components/storefront/StorefrontFilters';
 import { StorefrontHeader } from '../components/storefront/StorefrontHeader';
 import { StorefrontSkeleton } from '../components/storefront/StorefrontSkeleton';
-import { ApiError, fetchStore } from '../lib/api';
+import { ApiError, createOrder, fetchStore } from '../lib/api';
 import {
   loadBuyerProfile,
   loadSlugCart,
@@ -20,6 +20,10 @@ import {
   type StoredCartItem,
   upsertCartItem,
 } from '../lib/cartStorage';
+import {
+  saveLastOrderConfirmation,
+  type StoredOrderConfirmation,
+} from '../lib/orderConfirmationStorage';
 
 type LoadState =
   | { status: 'loading' }
@@ -34,6 +38,8 @@ interface StorefrontViewProps {
 }
 
 function StorefrontView({ slug }: StorefrontViewProps) {
+  const navigate = useNavigate();
+
   const [loadState, setLoadState] = useState<LoadState>(() =>
     slug ? { status: 'loading' } : { status: 'not_found' },
   );
@@ -52,6 +58,8 @@ function StorefrontView({ slug }: StorefrontViewProps) {
   const [selectedZoneLabel, setSelectedZoneLabel] = useState('');
   const [orderNotes, setOrderNotes] = useState('');
   const [buyerProfile, setBuyerProfile] = useState<StoredBuyerProfile>(() => loadBuyerProfile());
+  const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
+  const [submitOrderError, setSubmitOrderError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!slug) {
@@ -252,12 +260,83 @@ function StorefrontView({ slug }: StorefrontViewProps) {
 
   const handleOpenCheckout = useCallback(() => {
     setSelectedProduct(null);
+    setSubmitOrderError(null);
     setIsCheckoutOpen(true);
   }, []);
 
   const handleCloseCheckout = useCallback(() => {
     setIsCheckoutOpen(false);
+    setSubmitOrderError(null);
   }, []);
+
+  const handleClearSubmitError = useCallback(() => {
+    setSubmitOrderError(null);
+  }, []);
+
+  const handleSubmitOrder = useCallback(
+    async (payload: CreateOrderRequest) => {
+      if (loadState.status !== 'ready') {
+        return;
+      }
+
+      const { vendor } = loadState.store;
+      setIsSubmittingOrder(true);
+      setSubmitOrderError(null);
+
+      try {
+        const response = await createOrder(vendor.slug, payload);
+        const confirmation: StoredOrderConfirmation = {
+          slug: vendor.slug,
+          vendorName: vendor.name,
+          accentColor: vendor.accent_color,
+          bankDetails: vendor.bank_details,
+          orderCode: response.orderCode,
+          total: response.total,
+          whatsappUrl: response.whatsappUrl,
+          formattedSummary: response.formattedSummary,
+        };
+
+        saveLastOrderConfirmation(confirmation);
+        saveSlugCart(vendor.slug, []);
+        setStoredCart([]);
+        setOrderNotes('');
+        setIsCheckoutOpen(false);
+
+        navigate(`/${encodeURIComponent(vendor.slug)}/order-sent`, {
+          state: confirmation,
+        });
+      } catch (error: unknown) {
+        const message =
+          error instanceof Error
+            ? error.message
+            : 'Could not place your order right now. Please try again.';
+        setSubmitOrderError(message);
+
+        if (error instanceof ApiError && error.status === 409) {
+          fetchStore(vendor.slug)
+            .then((freshStore) => {
+              setLoadState({ status: 'ready', store: freshStore });
+              const savedCart = loadSlugCart(vendor.slug);
+              const { validItems, removedCount } = reconcileCartWithProducts(
+                savedCart,
+                freshStore.products,
+              );
+              if (removedCount > 0) {
+                saveSlugCart(vendor.slug, validItems);
+                setRemovedNoticeCount(removedCount);
+              }
+              setStoredCart(validItems);
+            })
+            .catch(() => {
+              // Keep displaying the 409 conflict alert even if background refresh fails
+            });
+        }
+      } finally {
+        setIsSubmittingOrder(false);
+      }
+    },
+    [loadState, navigate],
+  );
 
   if (loadState.status === 'loading') {
     return <StorefrontSkeleton />;
@@ -518,6 +597,10 @@ function StorefrontView({ slug }: StorefrontViewProps) {
           onIncrementItem={handleAddToCart}
           onDecrementItem={handleDecrementFromCart}
           onClearCart={handleClearCart}
+          onSubmitOrder={handleSubmitOrder}
+          isSubmitting={isSubmittingOrder}
+          submitError={submitOrderError}
+          onClearSubmitError={handleClearSubmitError}
           onClose={handleCloseCheckout}
         />
       ) : null}

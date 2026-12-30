@@ -1,4 +1,7 @@
+import { isPickupZone, sanitizePhoneDigits } from '@shared/delivery';
 import type { DeliveryZone } from '@shared/types';
+
+export { isPickupZone };
 
 export interface CheckoutFormInput {
   customerName: string;
@@ -17,21 +20,11 @@ export interface CheckoutFieldErrors {
   deliveryAddress?: string;
 }
 
-const PICKUP_PATTERN = /\bpick[\s-]?up\b/i;
-
-/**
- * Detects whether a delivery zone label represents customer pickup
- * (where a delivery street address is not required).
- */
-export function isPickupZone(zoneLabel: string): boolean {
-  return PICKUP_PATTERN.test(zoneLabel.trim());
-}
-
 /**
  * Extracts raw digits from a phone string for format-agnostic length checks.
  */
 export function extractPhoneDigits(phone: string): string {
-  return phone.replace(/\D/g, '');
+  return sanitizePhoneDigits(phone);
 }
 
 export function validateCheckoutForm(

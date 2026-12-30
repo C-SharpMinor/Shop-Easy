@@ -1,4 +1,9 @@
-import type { ApiErrorResponse, StoreResponse } from '@shared/types';
+import type {
+  ApiErrorResponse,
+  CreateOrderRequest,
+  CreateOrderResponse,
+  StoreResponse,
+} from '@shared/types';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '');
 
@@ -53,4 +58,14 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
 
 export function fetchStore(slug: string, signal?: AbortSignal): Promise<StoreResponse> {
   return apiFetch<StoreResponse>(`/api/stores/${encodeURIComponent(slug)}`, { signal });
+}
+
+export function createOrder(
+  slug: string,
+  payload: CreateOrderRequest,
+): Promise<CreateOrderResponse> {
+  return apiFetch<CreateOrderResponse>(`/api/stores/${encodeURIComponent(slug)}/orders`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
 }

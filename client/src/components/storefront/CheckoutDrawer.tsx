@@ -16,13 +16,6 @@ export interface ResolvedCartItem {
   qty: number;
 }
 
-interface ValidatedPreview {
-  payload: CreateOrderRequest;
-  subtotal: number;
-  deliveryFee: number;
-  total: number;
-}
-
 interface CheckoutDrawerProps {
   vendor: VendorPublic;
   items: ResolvedCartItem[];
@@ -36,6 +29,10 @@ interface CheckoutDrawerProps {
   onIncrementItem: (productId: string) => void;
   onDecrementItem: (productId: string) => void;
   onClearCart: () => void;
+  onSubmitOrder: (payload: CreateOrderRequest) => Promise<void>;
+  isSubmitting: boolean;
+  submitError: string | null;
+  onClearSubmitError: () => void;
   onClose: () => void;
 }
 
@@ -54,16 +51,18 @@ export function CheckoutDrawer({
   onIncrementItem,
   onDecrementItem,
   onClearCart,
+  onSubmitOrder,
+  isSubmitting,
+  submitError,
+  onClearSubmitError,
   onClose,
 }: CheckoutDrawerProps) {
   const [fieldErrors, setFieldErrors] = useState<CheckoutFieldErrors>({});
-  const [validatedPreview, setValidatedPreview] = useState<ValidatedPreview | null>(null);
 
   const zones: DeliveryZone[] =
     vendor.delivery_zones.length > 0 ? vendor.delivery_zones : [FALLBACK_ZONE];
 
-  const activeZone =
-    zones.find((zone) => zone.label === selectedZoneLabel) ?? zones[0];
+  const activeZone = zones.find((zone) => zone.label === selectedZoneLabel) ?? zones[0];
   const deliveryFee = activeZone.fee;
   const grandTotal = subtotal + deliveryFee;
   const pickupSelected = isPickupZone(activeZone.label);
@@ -77,7 +76,7 @@ export function CheckoutDrawer({
     document.body.style.overflow = 'hidden';
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !isSubmitting) {
         onClose();
       }
     };
@@ -87,10 +86,20 @@ export function CheckoutDrawer({
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [onClose]);
+  }, [isSubmitting, onClose]);
+
+  useEffect(() => {
+    if (submitError) {
+      document
+        .getElementById('checkout-submit-error')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }, [submitError]);
 
   const clearError = (field: keyof CheckoutFieldErrors) => {
-    setValidatedPreview(null);
+    if (submitError) {
+      onClearSubmitError();
+    }
     setFieldErrors((prev) => {
       if (!prev[field]) {
         return prev;
@@ -103,7 +112,9 @@ export function CheckoutDrawer({
 
   const handleZoneChange = (label: string) => {
     onSelectZone(label);
-    setValidatedPreview(null);
+    if (submitError) {
+      onClearSubmitError();
+    }
     setFieldErrors((prev) => {
       const next = { ...prev };
       delete next.deliveryZone;
@@ -114,8 +125,11 @@ export function CheckoutDrawer({
     });
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (isSubmitting) {
+      return;
+    }
 
     const errors = validateCheckoutForm(
       {
@@ -131,7 +145,6 @@ export function CheckoutDrawer({
 
     if (hasCheckoutErrors(errors)) {
       setFieldErrors(errors);
-      setValidatedPreview(null);
 
       const firstErrorId = errors.customerName
         ? 'checkout-customer-name'
@@ -146,6 +159,7 @@ export function CheckoutDrawer({
       return;
     }
 
+    setFieldErrors({});
     const trimmedNotes = orderNotes.trim();
     const payload: CreateOrderRequest = {
       customerName: buyerProfile.customerName.trim(),
@@ -159,18 +173,7 @@ export function CheckoutDrawer({
       })),
     };
 
-    setFieldErrors({});
-    setValidatedPreview({
-      payload,
-      subtotal,
-      deliveryFee,
-      total: grandTotal,
-    });
-    window.requestAnimationFrame(() => {
-      document
-        .getElementById('checkout-validated-preview')
-        ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    });
+    await onSubmitOrder(payload);
   };
 
   return (
@@ -181,7 +184,11 @@ export function CheckoutDrawer({
       className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4"
     >
       <div
-        onClick={onClose}
+        onClick={() => {
+          if (!isSubmitting) {
+            onClose();
+          }
+        }}
         className="animate-fade-in fixed inset-0 bg-stone-950/50 backdrop-blur-[2px]"
         aria-hidden="true"
       />
@@ -207,9 +214,10 @@ export function CheckoutDrawer({
           <button
             id="checkout-drawer-close"
             type="button"
+            disabled={isSubmitting}
             onClick={onClose}
             aria-label="Close order drawer"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-stone-100 text-stone-700 transition-colors hover:bg-stone-200 hover:text-stone-950"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-stone-100 text-stone-700 transition-colors hover:bg-stone-200 hover:text-stone-950 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <svg
               className="h-5 w-5"
@@ -225,16 +233,28 @@ export function CheckoutDrawer({
         </header>
 
         {items.length === 0 ? (
-          <div className="px-5 py-12 text-center">
-            <p className="font-display text-base font-bold text-stone-900">Your order is empty</p>
-            <p className="mt-1 text-sm text-stone-500">
-              Add items from {vendor.name}&apos;s price sheet to build your WhatsApp order.
-            </p>
+          <div className="space-y-4 px-5 py-10 text-center">
+            {submitError ? (
+              <div
+                id="checkout-submit-error"
+                role="alert"
+                className="rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-left text-xs leading-relaxed font-medium text-rose-900"
+              >
+                {submitError}
+              </div>
+            ) : null}
+
+            <div>
+              <p className="font-display text-base font-bold text-stone-900">Your order is empty</p>
+              <p className="mt-1 text-sm text-stone-500">
+                Add items from {vendor.name}&apos;s price sheet to build your WhatsApp order.
+              </p>
+            </div>
             <button
               id="checkout-empty-continue"
               type="button"
               onClick={onClose}
-              className="mt-5 inline-flex min-h-12 items-center justify-center rounded-xl bg-stone-900 px-6 text-sm font-semibold text-white hover:bg-stone-800"
+              className="inline-flex min-h-12 items-center justify-center rounded-xl bg-stone-900 px-6 text-sm font-semibold text-white hover:bg-stone-800"
             >
               Back to Products
             </button>
@@ -256,11 +276,12 @@ export function CheckoutDrawer({
                   <button
                     id="checkout-clear-cart"
                     type="button"
+                    disabled={isSubmitting}
                     onClick={() => {
-                      setValidatedPreview(null);
+                      onClearSubmitError();
                       onClearCart();
                     }}
-                    className="inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-semibold text-stone-500 transition-colors hover:bg-stone-100 hover:text-rose-700"
+                    className="inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-semibold text-stone-500 transition-colors hover:bg-stone-100 hover:text-rose-700 disabled:opacity-50"
                   >
                     Clear cart
                   </button>
@@ -287,12 +308,16 @@ export function CheckoutDrawer({
                         accentColor={vendor.accent_color}
                         idPrefix={`drawer-item-${product.id}`}
                         onIncrement={() => {
-                          setValidatedPreview(null);
-                          onIncrementItem(product.id);
+                          if (!isSubmitting) {
+                            onClearSubmitError();
+                            onIncrementItem(product.id);
+                          }
                         }}
                         onDecrement={() => {
-                          setValidatedPreview(null);
-                          onDecrementItem(product.id);
+                          if (!isSubmitting) {
+                            onClearSubmitError();
+                            onDecrementItem(product.id);
+                          }
                         }}
                       />
                     </li>
@@ -301,7 +326,7 @@ export function CheckoutDrawer({
               </section>
 
               {/* Delivery Zone Selector */}
-              <fieldset className="space-y-2.5">
+              <fieldset className="space-y-2.5" disabled={isSubmitting}>
                 <legend className="font-display text-xs font-bold tracking-wider text-stone-500 uppercase">
                   Delivery / Pickup Zone
                 </legend>
@@ -352,10 +377,14 @@ export function CheckoutDrawer({
               </fieldset>
 
               {/* Buyer Details */}
-              <section aria-label="Customer details" className="space-y-3.5">
-                <h3 className="font-display text-xs font-bold tracking-wider text-stone-500 uppercase">
+              <fieldset
+                aria-label="Customer details"
+                disabled={isSubmitting}
+                className="space-y-3.5"
+              >
+                <legend className="font-display text-xs font-bold tracking-wider text-stone-500 uppercase">
                   Your Details
-                </h3>
+                </legend>
 
                 <div>
                   <label
@@ -379,7 +408,7 @@ export function CheckoutDrawer({
                     }}
                     placeholder="e.g. Tunde Adebayo"
                     aria-invalid={Boolean(fieldErrors.customerName)}
-                    className={`h-11 w-full rounded-xl border bg-white px-3.5 text-base text-stone-900 transition-colors placeholder:text-stone-400 focus:outline-none sm:text-sm ${
+                    className={`h-11 w-full rounded-xl border bg-white px-3.5 text-base text-stone-900 transition-colors placeholder:text-stone-400 focus:outline-none disabled:bg-stone-50 sm:text-sm ${
                       fieldErrors.customerName
                         ? 'border-rose-500 focus:border-rose-600'
                         : 'border-stone-200 focus:border-stone-500'
@@ -415,7 +444,7 @@ export function CheckoutDrawer({
                     }}
                     placeholder="e.g. 0803 123 4567"
                     aria-invalid={Boolean(fieldErrors.customerPhone)}
-                    className={`h-11 w-full rounded-xl border bg-white px-3.5 text-base text-stone-900 transition-colors placeholder:text-stone-400 focus:outline-none sm:text-sm ${
+                    className={`h-11 w-full rounded-xl border bg-white px-3.5 text-base text-stone-900 transition-colors placeholder:text-stone-400 focus:outline-none disabled:bg-stone-50 sm:text-sm ${
                       fieldErrors.customerPhone
                         ? 'border-rose-500 focus:border-rose-600'
                         : 'border-stone-200 focus:border-stone-500'
@@ -455,7 +484,7 @@ export function CheckoutDrawer({
                       }}
                       placeholder="House/flat number, street name, estate or nearest landmark"
                       aria-invalid={Boolean(fieldErrors.deliveryAddress)}
-                      className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-base text-stone-900 transition-colors placeholder:text-stone-400 focus:outline-none sm:text-sm ${
+                      className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-base text-stone-900 transition-colors placeholder:text-stone-400 focus:outline-none disabled:bg-stone-50 sm:text-sm ${
                         fieldErrors.deliveryAddress
                           ? 'border-rose-500 focus:border-rose-600'
                           : 'border-stone-200 focus:border-stone-500'
@@ -481,14 +510,16 @@ export function CheckoutDrawer({
                     rows={2}
                     value={orderNotes}
                     onChange={(event) => {
-                      setValidatedPreview(null);
+                      if (submitError) {
+                        onClearSubmitError();
+                      }
                       onOrderNotesChange(event.target.value);
                     }}
                     placeholder={vendor.order_notes_placeholder}
-                    className="w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-base text-stone-900 transition-colors placeholder:text-stone-400 focus:border-stone-500 focus:outline-none sm:text-sm"
+                    className="w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-base text-stone-900 transition-colors placeholder:text-stone-400 focus:border-stone-500 focus:outline-none disabled:bg-stone-50 sm:text-sm"
                   />
                 </div>
-              </section>
+              </fieldset>
 
               {/* Price Breakdown */}
               <section
@@ -530,21 +561,13 @@ export function CheckoutDrawer({
                 </section>
               ) : null}
 
-              {validatedPreview ? (
+              {submitError ? (
                 <section
-                  id="checkout-validated-preview"
-                  role="status"
-                  className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-950"
+                  id="checkout-submit-error"
+                  role="alert"
+                  className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs leading-relaxed font-medium text-rose-900"
                 >
-                  <p className="font-display text-sm font-bold">
-                    Order details validated ({formatNaira(validatedPreview.total)})
-                  </p>
-                  <p className="mt-1 text-xs leading-relaxed text-emerald-900">
-                    Ready for <span className="font-semibold">{validatedPreview.payload.customerName}</span>{' '}
-                    ({validatedPreview.payload.customerPhone}) ·{' '}
-                    {validatedPreview.payload.deliveryZone}. Server order logging and WhatsApp
-                    handoff connect in Slice 3.
-                  </p>
+                  {submitError}
                 </section>
               ) : null}
             </div>
@@ -553,11 +576,24 @@ export function CheckoutDrawer({
               <button
                 id="checkout-submit-whatsapp"
                 type="submit"
+                disabled={isSubmitting}
                 style={{ backgroundColor: safeAccent, color: accentText }}
-                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold shadow-xs transition-all hover:opacity-95 active:scale-[0.99]"
+                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold shadow-xs transition-all hover:opacity-95 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-70"
               >
-                <span>Send Order on WhatsApp</span>
-                <span className="font-price opacity-90">· {formatNaira(grandTotal)}</span>
+                {isSubmitting ? (
+                  <>
+                    <span
+                      className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"
+                      aria-hidden="true"
+                    />
+                    <span>Placing order...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Send Order on WhatsApp</span>
+                    <span className="font-price opacity-90">· {formatNaira(grandTotal)}</span>
+                  </>
+                )}
               </button>
             </footer>
           </form>

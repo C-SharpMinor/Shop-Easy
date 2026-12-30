@@ -1,5 +1,6 @@
 import { BrowserRouter, Link, Route, Routes } from 'react-router';
 import { LandingPage } from './pages/LandingPage';
+import { OrderSentPage } from './pages/OrderSentPage';
 import { SlicePlaceholderPage } from './pages/SlicePlaceholderPage';
 import { StorefrontPage } from './pages/StorefrontPage';
 
@@ -30,10 +31,7 @@ export function App() {
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/:slug" element={<StorefrontPage />} />
-        <Route
-          path="/:slug/order-sent"
-          element={<SlicePlaceholderPage title="Order Confirmation" sliceLabel="Slice 3" />}
-        />
+        <Route path="/:slug/order-sent" element={<OrderSentPage />} />
         <Route
           path="/:slug/admin/login"
           element={<SlicePlaceholderPage title="Vendor Admin Login" sliceLabel="Slice 4" />}

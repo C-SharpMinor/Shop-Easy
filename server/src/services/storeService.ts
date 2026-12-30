@@ -23,7 +23,7 @@ function normalizeDeliveryZones(raw: unknown): DeliveryZone[] {
     }));
 }
 
-export async function getPublicStoreBySlug(slug: string): Promise<StoreResponse | null> {
+export async function getPublicVendorBySlug(slug: string): Promise<VendorPublic | null> {
   const normalizedSlug = slug.trim().toLowerCase();
 
   const { data: vendorRow, error: vendorError } = await supabase
@@ -40,7 +40,7 @@ export async function getPublicStoreBySlug(slug: string): Promise<StoreResponse 
     return null;
   }
 
-  const vendor: VendorPublic = {
+  return {
     id: vendorRow.id,
     slug: vendorRow.slug,
     name: vendorRow.name,
@@ -53,6 +53,13 @@ export async function getPublicStoreBySlug(slug: string): Promise<StoreResponse 
       vendorRow.order_notes_placeholder || 'Add any delivery instructions or notes',
     created_at: vendorRow.created_at,
   };
+}
+
+export async function getPublicStoreBySlug(slug: string): Promise<StoreResponse | null> {
+  const vendor = await getPublicVendorBySlug(slug);
+  if (!vendor) {
+    return null;
+  }
 
   const { data: productRows, error: productsError } = await supabase
     .from('products')
