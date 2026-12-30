@@ -1,25 +1,47 @@
-import express from 'express'
-import dotenv from 'dotenv'
-import cors from 'cors'
-import { supabase } from './config/supabase.js' 
+import cookieParser from 'cookie-parser';
+import cors from 'cors';
+import express from 'express';
+import { env } from './config/env.js';
+import { supabase } from './config/supabase.js';
+import { errorHandler } from './middleware/errorHandler.js';
+import { publicStoreRoutes } from './routes/publicStoreRoutes.js';
 
-dotenv.config()
+export const app = express();
 
-const app = express()
-
-app.use(express.json())
-app.use(cors())
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin || env.allowedOrigins.includes(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(new Error(`Origin ${origin} not allowed by CORS`));
+    },
+    credentials: true,
+  }),
+);
+app.use(express.json({ limit: '1mb' }));
+app.use(cookieParser());
 
 app.get('/api/health', async (_req, res) => {
   const { error } = await supabase.from('vendors').select('id').limit(1);
 
   if (error) {
-    return res.status(500).json({ ok: false, error: error.message });
+    res.status(500).json({ ok: false, error: error.message });
+    return;
   }
 
-  return res.json({ ok: true, message: 'Supabase connected!' });
+  res.json({ ok: true, message: 'ShopEasy API & Supabase connected' });
 });
 
-app.listen(process.env.PORT || 5000, () => {
-  console.log(`Server running on port ${process.env.PORT || 5000}`);
+app.use('/api/stores', publicStoreRoutes);
+
+app.use('/api', (_req, res) => {
+  res.status(404).json({ error: 'API route not found' });
+});
+
+app.use(errorHandler);
+
+app.listen(env.PORT, () => {
+  console.log(`ShopEasy server listening on port ${env.PORT}`);
 });

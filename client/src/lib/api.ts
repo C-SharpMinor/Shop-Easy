@@ -1,0 +1,56 @@
+import type { ApiErrorResponse, StoreResponse } from '@shared/types';
+
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '');
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly details?: unknown;
+
+  constructor(status: number, message: string, details?: unknown) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.details = details;
+  }
+}
+
+export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const url = `${API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}`;
+
+  const headers = new Headers(init.headers);
+  const isFormData = typeof FormData !== 'undefined' && init.body instanceof FormData;
+  if (!isFormData && init.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+
+  const response = await fetch(url, {
+    ...init,
+    headers,
+    credentials: 'include',
+  });
+
+  const text = await response.text();
+  let parsed: unknown = null;
+  if (text) {
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      parsed = null;
+    }
+  }
+
+  if (!response.ok) {
+    const errBody = parsed as Partial<ApiErrorResponse> | null;
+    throw new ApiError(
+      response.status,
+      errBody?.error || `Request failed (${response.status})`,
+      errBody?.details,
+    );
+  }
+
+  return parsed as T;
+}
+
+export function fetchStore(slug: string): Promise<StoreResponse> {
+  return apiFetch<StoreResponse>(`/api/stores/${encodeURIComponent(slug)}`);
+}

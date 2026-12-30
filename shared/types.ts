@@ -1,0 +1,97 @@
+export interface DeliveryZone {
+  label: string;
+  fee: number;
+}
+
+export interface VendorPublic {
+  id: string;
+  slug: string;
+  name: string;
+  whatsapp_number: string;
+  accent_color: string;
+  logo_url: string | null;
+  delivery_zones: DeliveryZone[];
+  bank_details: string;
+  order_notes_placeholder: string;
+  created_at: string;
+}
+
+export interface Product {
+  id: string;
+  vendor_id: string;
+  name: string;
+  category: string;
+  price_ngn: number;
+  image_url: string | null;
+  in_stock: boolean;
+  sort_order: number;
+  created_at: string;
+}
+
+export type OrderStatus = 'pending' | 'paid' | 'delivered' | 'cancelled';
+
+export interface OrderItemSnapshot {
+  productId: string;
+  name: string;
+  qty: number;
+  unitPrice: number;
+}
+
+export interface Order {
+  id: string;
+  order_code: string;
+  vendor_id: string;
+  customer_name: string;
+  customer_phone: string;
+  delivery_zone: string;
+  delivery_address: string;
+  order_notes: string | null;
+  delivery_fee: number;
+  subtotal: number;
+  total: number;
+  items: OrderItemSnapshot[];
+  status: OrderStatus;
+  created_at: string;
+}
+
+export interface StoreResponse {
+  vendor: VendorPublic;
+  products: Product[];
+}
+
+export interface CreateOrderItemInput {
+  productId: string;
+  qty: number;
+}
+
+export interface CreateOrderRequest {
+  customerName: string;
+  customerPhone: string;
+  deliveryZone: string;
+  deliveryAddress: string;
+  orderNotes?: string;
+  items: CreateOrderItemInput[];
+}
+
+export interface CreateOrderResponse {
+  orderCode: string;
+  total: number;
+  whatsappUrl: string;
+  formattedSummary: string;
+}
+
+export interface AdminOrdersStats {
+  ordersToday: number;
+  pendingCount: number;
+  paidRevenueToday: number;
+}
+
+export interface AdminOrdersResponse {
+  stats: AdminOrdersStats;
+  orders: Order[];
+}
+
+export interface ApiErrorResponse {
+  error: string;
+  details?: unknown;
+}
