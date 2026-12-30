@@ -91,6 +91,14 @@ export interface AdminOrdersResponse {
   orders: Order[];
 }
 
+export interface AdminLoginRequest {
+  pin: string;
+}
+
+export interface AdminSessionResponse {
+  vendor: VendorPublic;
+}
+
 export interface ApiErrorResponse {
   error: string;
   details?: unknown;

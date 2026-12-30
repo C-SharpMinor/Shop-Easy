@@ -28,6 +28,7 @@ const envSchema = z.object({
     .min(1, 'SUPABASE_SERVICE_ROLE_KEY is required in server/.env'),
   SUPABASE_STORAGE_BUCKET: z.string().min(1).default('product-images'),
   JWT_SECRET: z.string().optional(),
+  COOKIE_SAME_SITE: z.enum(['lax', 'none']).default('lax'),
 });
 
 const parsed = envSchema.safeParse({

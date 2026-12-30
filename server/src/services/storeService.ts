@@ -23,6 +23,28 @@ function normalizeDeliveryZones(raw: unknown): DeliveryZone[] {
     }));
 }
 
+export function mapVendorRowToPublic(vendorRow: Record<string, unknown>): VendorPublic {
+  return {
+    id: String(vendorRow.id),
+    slug: String(vendorRow.slug),
+    name: String(vendorRow.name),
+    whatsapp_number: String(vendorRow.whatsapp_number ?? ''),
+    accent_color:
+      typeof vendorRow.accent_color === 'string' && vendorRow.accent_color.trim()
+        ? vendorRow.accent_color
+        : '#111827',
+    logo_url: typeof vendorRow.logo_url === 'string' ? vendorRow.logo_url : null,
+    delivery_zones: normalizeDeliveryZones(vendorRow.delivery_zones),
+    bank_details: typeof vendorRow.bank_details === 'string' ? vendorRow.bank_details : '',
+    order_notes_placeholder:
+      typeof vendorRow.order_notes_placeholder === 'string' &&
+      vendorRow.order_notes_placeholder.trim()
+        ? vendorRow.order_notes_placeholder
+        : 'Add any delivery instructions or notes',
+    created_at: String(vendorRow.created_at ?? ''),
+  };
+}
+
 export async function getPublicVendorBySlug(slug: string): Promise<VendorPublic | null> {
   const normalizedSlug = slug.trim().toLowerCase();
 
@@ -40,19 +62,7 @@ export async function getPublicVendorBySlug(slug: string): Promise<VendorPublic 
     return null;
   }
 
-  return {
-    id: vendorRow.id,
-    slug: vendorRow.slug,
-    name: vendorRow.name,
-    whatsapp_number: vendorRow.whatsapp_number,
-    accent_color: vendorRow.accent_color || '#111827',
-    logo_url: vendorRow.logo_url ?? null,
-    delivery_zones: normalizeDeliveryZones(vendorRow.delivery_zones),
-    bank_details: vendorRow.bank_details ?? '',
-    order_notes_placeholder:
-      vendorRow.order_notes_placeholder || 'Add any delivery instructions or notes',
-    created_at: vendorRow.created_at,
-  };
+  return mapVendorRowToPublic(vendorRow as Record<string, unknown>);
 }
 
 export async function getPublicStoreBySlug(slug: string): Promise<StoreResponse | null> {

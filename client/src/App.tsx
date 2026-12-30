@@ -1,7 +1,9 @@
-import { BrowserRouter, Link, Route, Routes } from 'react-router';
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router';
+import { AdminLayout } from './pages/admin/AdminLayout';
+import { AdminLoginPage } from './pages/admin/AdminLoginPage';
+import { AdminSectionPlaceholder } from './pages/admin/AdminSectionPlaceholder';
 import { LandingPage } from './pages/LandingPage';
 import { OrderSentPage } from './pages/OrderSentPage';
-import { SlicePlaceholderPage } from './pages/SlicePlaceholderPage';
 import { StorefrontPage } from './pages/StorefrontPage';
 
 function NotFoundPage() {
@@ -32,10 +34,40 @@ export function App() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/:slug" element={<StorefrontPage />} />
         <Route path="/:slug/order-sent" element={<OrderSentPage />} />
-        <Route
-          path="/:slug/admin/login"
-          element={<SlicePlaceholderPage title="Vendor Admin Login" sliceLabel="Slice 4" />}
-        />
+        <Route path="/:slug/admin/login" element={<AdminLoginPage />} />
+        <Route path="/:slug/admin" element={<AdminLayout />}>
+          <Route index element={<Navigate to="orders" replace />} />
+          <Route
+            path="orders"
+            element={
+              <AdminSectionPlaceholder
+                title="Order Log"
+                sliceLabel="Slice 6"
+                description="Today’s revenue strip, order status filters, 1-tap paid/delivered updates, and pre-filled WhatsApp buyer follow-up arrive in Slice 6."
+              />
+            }
+          />
+          <Route
+            path="products"
+            element={
+              <AdminSectionPlaceholder
+                title="Price Sheet & Stock"
+                sliceLabel="Slice 5"
+                description="1-tap stock toggles, inline Naira price editing, product CRUD, and compressed 800px photo uploads arrive in Slice 5."
+              />
+            }
+          />
+          <Route
+            path="settings"
+            element={
+              <AdminSectionPlaceholder
+                title="Store Settings"
+                sliceLabel="Slice 7"
+                description="Store branding, WhatsApp number, delivery zone editor, bank details, and order note prompts arrive in Slice 7."
+              />
+            }
+          />
+        </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </BrowserRouter>

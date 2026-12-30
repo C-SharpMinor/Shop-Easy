@@ -1,4 +1,5 @@
 import type {
+  AdminSessionResponse,
   ApiErrorResponse,
   CreateOrderRequest,
   CreateOrderResponse,
@@ -67,5 +68,27 @@ export function createOrder(
   return apiFetch<CreateOrderResponse>(`/api/stores/${encodeURIComponent(slug)}/orders`, {
     method: 'POST',
     body: JSON.stringify(payload),
+  });
+}
+
+export function adminLogin(slug: string, pin: string): Promise<AdminSessionResponse> {
+  return apiFetch<AdminSessionResponse>(`/api/stores/${encodeURIComponent(slug)}/admin/login`, {
+    method: 'POST',
+    body: JSON.stringify({ pin }),
+  });
+}
+
+export function adminLogout(slug: string): Promise<{ ok: boolean }> {
+  return apiFetch<{ ok: boolean }>(`/api/stores/${encodeURIComponent(slug)}/admin/logout`, {
+    method: 'POST',
+  });
+}
+
+export function fetchAdminSession(
+  slug: string,
+  signal?: AbortSignal,
+): Promise<AdminSessionResponse> {
+  return apiFetch<AdminSessionResponse>(`/api/stores/${encodeURIComponent(slug)}/admin/me`, {
+    signal,
   });
 }
