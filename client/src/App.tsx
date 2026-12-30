@@ -3,7 +3,7 @@ import { AdminLayout } from './pages/admin/AdminLayout';
 import { AdminLoginPage } from './pages/admin/AdminLoginPage';
 import { AdminOrdersPage } from './pages/admin/AdminOrdersPage';
 import { AdminProductsPage } from './pages/admin/AdminProductsPage';
-import { AdminSectionPlaceholder } from './pages/admin/AdminSectionPlaceholder';
+import { AdminSettingsPage } from './pages/admin/AdminSettingsPage';
 import { LandingPage } from './pages/LandingPage';
 import { OrderSentPage } from './pages/OrderSentPage';
 import { StorefrontPage } from './pages/StorefrontPage';
@@ -41,16 +41,7 @@ export function App() {
           <Route index element={<Navigate to="orders" replace />} />
           <Route path="orders" element={<AdminOrdersPage />} />
           <Route path="products" element={<AdminProductsPage />} />
-          <Route
-            path="settings"
-            element={
-              <AdminSectionPlaceholder
-                title="Store Settings"
-                sliceLabel="Slice 7"
-                description="Store branding, WhatsApp number, delivery zone editor, bank details, and order note prompts arrive in Slice 7."
-              />
-            }
-          />
+          <Route path="settings" element={<AdminSettingsPage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Routes>

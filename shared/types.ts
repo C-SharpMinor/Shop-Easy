@@ -137,6 +137,20 @@ export interface AdminUploadResponse {
   imageUrl: string;
 }
 
+export interface UpdateVendorSettingsRequest {
+  name?: string;
+  whatsapp_number?: string;
+  accent_color?: string;
+  logo_url?: string | null;
+  delivery_zones?: DeliveryZone[];
+  bank_details?: string;
+  order_notes_placeholder?: string;
+}
+
+export interface AdminSettingsResponse {
+  vendor: VendorPublic;
+}
+
 export interface ApiErrorResponse {
   error: string;
   details?: unknown;

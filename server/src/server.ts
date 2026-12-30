@@ -7,6 +7,7 @@ import { errorHandler } from './middleware/errorHandler.js';
 import { adminAuthRoutes } from './routes/adminAuthRoutes.js';
 import { adminOrderRoutes } from './routes/adminOrderRoutes.js';
 import { adminProductRoutes } from './routes/adminProductRoutes.js';
+import { adminSettingsRoutes } from './routes/adminSettingsRoutes.js';
 import { publicStoreRoutes } from './routes/publicStoreRoutes.js';
 
 export const app = express();
@@ -43,6 +44,7 @@ app.use('/api/stores', publicStoreRoutes);
 app.use('/api/stores', adminAuthRoutes);
 app.use('/api/stores', adminProductRoutes);
 app.use('/api/stores', adminOrderRoutes);
+app.use('/api/stores', adminSettingsRoutes);
 
 app.use('/api', (_req, res) => {
   res.status(404).json({ error: 'API route not found' });

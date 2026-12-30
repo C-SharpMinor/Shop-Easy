@@ -5,6 +5,7 @@ import type {
   AdminProductResponse,
   AdminProductsResponse,
   AdminSessionResponse,
+  AdminSettingsResponse,
   AdminUploadResponse,
   ApiErrorResponse,
   CreateOrderRequest,
@@ -14,6 +15,7 @@ import type {
   OrderStatusFilter,
   StoreResponse,
   UpdateProductRequest,
+  UpdateVendorSettingsRequest,
 } from '@shared/types';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '');
@@ -184,6 +186,19 @@ export function updateAdminOrderStatus(
     {
       method: 'PATCH',
       body: JSON.stringify({ status }),
+    },
+  );
+}
+
+export function updateAdminSettings(
+  slug: string,
+  payload: UpdateVendorSettingsRequest,
+): Promise<AdminSettingsResponse> {
+  return apiFetch<AdminSettingsResponse>(
+    `/api/stores/${encodeURIComponent(slug)}/admin/settings`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
     },
   );
 }
