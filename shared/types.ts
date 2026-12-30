@@ -99,6 +99,33 @@ export interface AdminSessionResponse {
   vendor: VendorPublic;
 }
 
+export interface CreateProductRequest {
+  name: string;
+  category: string;
+  price_ngn: number;
+  image_url?: string | null;
+  in_stock?: boolean;
+  sort_order?: number;
+}
+
+export type UpdateProductRequest = Partial<CreateProductRequest>;
+
+export interface AdminProductsResponse {
+  products: Product[];
+}
+
+export interface AdminProductResponse {
+  product: Product;
+}
+
+export interface AdminDeleteProductResponse {
+  deletedId: string;
+}
+
+export interface AdminUploadResponse {
+  imageUrl: string;
+}
+
 export interface ApiErrorResponse {
   error: string;
   details?: unknown;

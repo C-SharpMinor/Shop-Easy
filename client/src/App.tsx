@@ -1,6 +1,7 @@
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router';
 import { AdminLayout } from './pages/admin/AdminLayout';
 import { AdminLoginPage } from './pages/admin/AdminLoginPage';
+import { AdminProductsPage } from './pages/admin/AdminProductsPage';
 import { AdminSectionPlaceholder } from './pages/admin/AdminSectionPlaceholder';
 import { LandingPage } from './pages/LandingPage';
 import { OrderSentPage } from './pages/OrderSentPage';
@@ -47,16 +48,7 @@ export function App() {
               />
             }
           />
-          <Route
-            path="products"
-            element={
-              <AdminSectionPlaceholder
-                title="Price Sheet & Stock"
-                sliceLabel="Slice 5"
-                description="1-tap stock toggles, inline Naira price editing, product CRUD, and compressed 800px photo uploads arrive in Slice 5."
-              />
-            }
-          />
+          <Route path="products" element={<AdminProductsPage />} />
           <Route
             path="settings"
             element={

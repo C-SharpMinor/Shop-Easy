@@ -5,6 +5,7 @@ import { env } from './config/env.js';
 import { supabase } from './config/supabase.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { adminAuthRoutes } from './routes/adminAuthRoutes.js';
+import { adminProductRoutes } from './routes/adminProductRoutes.js';
 import { publicStoreRoutes } from './routes/publicStoreRoutes.js';
 
 export const app = express();
@@ -39,6 +40,7 @@ app.get('/api/health', async (_req, res) => {
 
 app.use('/api/stores', publicStoreRoutes);
 app.use('/api/stores', adminAuthRoutes);
+app.use('/api/stores', adminProductRoutes);
 
 app.use('/api', (_req, res) => {
   res.status(404).json({ error: 'API route not found' });

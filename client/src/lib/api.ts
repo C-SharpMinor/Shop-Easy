@@ -1,9 +1,15 @@
 import type {
+  AdminDeleteProductResponse,
+  AdminProductResponse,
+  AdminProductsResponse,
   AdminSessionResponse,
+  AdminUploadResponse,
   ApiErrorResponse,
   CreateOrderRequest,
   CreateOrderResponse,
+  CreateProductRequest,
   StoreResponse,
+  UpdateProductRequest,
 } from '@shared/types';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '');
@@ -90,5 +96,64 @@ export function fetchAdminSession(
 ): Promise<AdminSessionResponse> {
   return apiFetch<AdminSessionResponse>(`/api/stores/${encodeURIComponent(slug)}/admin/me`, {
     signal,
+  });
+}
+
+export function fetchAdminProducts(
+  slug: string,
+  signal?: AbortSignal,
+): Promise<AdminProductsResponse> {
+  return apiFetch<AdminProductsResponse>(
+    `/api/stores/${encodeURIComponent(slug)}/admin/products`,
+    { signal },
+  );
+}
+
+export function createAdminProduct(
+  slug: string,
+  payload: CreateProductRequest,
+): Promise<AdminProductResponse> {
+  return apiFetch<AdminProductResponse>(
+    `/api/stores/${encodeURIComponent(slug)}/admin/products`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function updateAdminProduct(
+  slug: string,
+  productId: string,
+  payload: UpdateProductRequest,
+): Promise<AdminProductResponse> {
+  return apiFetch<AdminProductResponse>(
+    `/api/stores/${encodeURIComponent(slug)}/admin/products/${encodeURIComponent(productId)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function deleteAdminProduct(
+  slug: string,
+  productId: string,
+): Promise<AdminDeleteProductResponse> {
+  return apiFetch<AdminDeleteProductResponse>(
+    `/api/stores/${encodeURIComponent(slug)}/admin/products/${encodeURIComponent(productId)}`,
+    {
+      method: 'DELETE',
+    },
+  );
+}
+
+export function uploadAdminImage(slug: string, file: File): Promise<AdminUploadResponse> {
+  const formData = new FormData();
+  formData.append('image', file);
+
+  return apiFetch<AdminUploadResponse>(`/api/stores/${encodeURIComponent(slug)}/admin/upload`, {
+    method: 'POST',
+    body: formData,
   });
 }
