@@ -51,6 +51,6 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   return parsed as T;
 }
 
-export function fetchStore(slug: string): Promise<StoreResponse> {
-  return apiFetch<StoreResponse>(`/api/stores/${encodeURIComponent(slug)}`);
+export function fetchStore(slug: string, signal?: AbortSignal): Promise<StoreResponse> {
+  return apiFetch<StoreResponse>(`/api/stores/${encodeURIComponent(slug)}`, { signal });
 }

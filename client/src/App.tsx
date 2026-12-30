@@ -1,6 +1,7 @@
 import { BrowserRouter, Link, Route, Routes } from 'react-router';
 import { LandingPage } from './pages/LandingPage';
 import { SlicePlaceholderPage } from './pages/SlicePlaceholderPage';
+import { StorefrontPage } from './pages/StorefrontPage';
 
 function NotFoundPage() {
   return (
@@ -28,10 +29,7 @@ export function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<LandingPage />} />
-        <Route
-          path="/:slug"
-          element={<SlicePlaceholderPage title="Public Storefront" sliceLabel="Slice 1" />}
-        />
+        <Route path="/:slug" element={<StorefrontPage />} />
         <Route
           path="/:slug/order-sent"
           element={<SlicePlaceholderPage title="Order Confirmation" sliceLabel="Slice 3" />}
