@@ -80,6 +80,8 @@ export interface CreateOrderResponse {
   formattedSummary: string;
 }
 
+export type OrderStatusFilter = 'all' | OrderStatus;
+
 export interface AdminOrdersStats {
   ordersToday: number;
   pendingCount: number;
@@ -89,6 +91,15 @@ export interface AdminOrdersStats {
 export interface AdminOrdersResponse {
   stats: AdminOrdersStats;
   orders: Order[];
+}
+
+export interface UpdateOrderStatusRequest {
+  status: OrderStatus;
+}
+
+export interface AdminOrderMutationResponse {
+  order: Order;
+  stats: AdminOrdersStats;
 }
 
 export interface AdminLoginRequest {

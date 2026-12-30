@@ -1,5 +1,7 @@
 import type {
   AdminDeleteProductResponse,
+  AdminOrderMutationResponse,
+  AdminOrdersResponse,
   AdminProductResponse,
   AdminProductsResponse,
   AdminSessionResponse,
@@ -8,6 +10,8 @@ import type {
   CreateOrderRequest,
   CreateOrderResponse,
   CreateProductRequest,
+  OrderStatus,
+  OrderStatusFilter,
   StoreResponse,
   UpdateProductRequest,
 } from '@shared/types';
@@ -156,4 +160,30 @@ export function uploadAdminImage(slug: string, file: File): Promise<AdminUploadR
     method: 'POST',
     body: formData,
   });
+}
+
+export function fetchAdminOrders(
+  slug: string,
+  status: OrderStatusFilter = 'all',
+  signal?: AbortSignal,
+): Promise<AdminOrdersResponse> {
+  const query = new URLSearchParams({ status }).toString();
+  return apiFetch<AdminOrdersResponse>(
+    `/api/stores/${encodeURIComponent(slug)}/admin/orders?${query}`,
+    { signal },
+  );
+}
+
+export function updateAdminOrderStatus(
+  slug: string,
+  orderId: string,
+  status: OrderStatus,
+): Promise<AdminOrderMutationResponse> {
+  return apiFetch<AdminOrderMutationResponse>(
+    `/api/stores/${encodeURIComponent(slug)}/admin/orders/${encodeURIComponent(orderId)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    },
+  );
 }

@@ -1,6 +1,7 @@
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router';
 import { AdminLayout } from './pages/admin/AdminLayout';
 import { AdminLoginPage } from './pages/admin/AdminLoginPage';
+import { AdminOrdersPage } from './pages/admin/AdminOrdersPage';
 import { AdminProductsPage } from './pages/admin/AdminProductsPage';
 import { AdminSectionPlaceholder } from './pages/admin/AdminSectionPlaceholder';
 import { LandingPage } from './pages/LandingPage';
@@ -38,16 +39,7 @@ export function App() {
         <Route path="/:slug/admin/login" element={<AdminLoginPage />} />
         <Route path="/:slug/admin" element={<AdminLayout />}>
           <Route index element={<Navigate to="orders" replace />} />
-          <Route
-            path="orders"
-            element={
-              <AdminSectionPlaceholder
-                title="Order Log"
-                sliceLabel="Slice 6"
-                description="Today’s revenue strip, order status filters, 1-tap paid/delivered updates, and pre-filled WhatsApp buyer follow-up arrive in Slice 6."
-              />
-            }
-          />
+          <Route path="orders" element={<AdminOrdersPage />} />
           <Route path="products" element={<AdminProductsPage />} />
           <Route
             path="settings"
