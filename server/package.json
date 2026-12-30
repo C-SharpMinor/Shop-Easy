@@ -9,6 +9,7 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "seed": "tsx src/scripts/seedDemo.ts",
+    "seed:vendor": "tsx src/scripts/seedVendor.ts",
     "start": "node dist/server/src/server.js"
   },
   "keywords": [],
