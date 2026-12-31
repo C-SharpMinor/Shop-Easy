@@ -310,16 +310,22 @@ export async function seedVendorRecord(
       import('./storageService.js'),
     ]);
 
-  const { data: existingVendor } = await supabase
+  const { data: existingVendor, error: existingVendorError } = await supabase
     .from('vendors')
     .select('id, logo_url')
     .eq('slug', seed.slug)
     .maybeSingle();
 
+  if (existingVendorError) {
+    throw new Error(
+      `Failed to inspect existing vendor "${seed.slug}": ${existingVendorError.message}`,
+    );
+  }
+
   const previousLogoUrl =
     typeof existingVendor?.logo_url === 'string' ? existingVendor.logo_url : null;
 
-  const adminPinHash = await bcrypt.hash(seed.admin_pin, 10);
+  const adminPinHash = await bcrypt.hash(seed.admin_pin, 12);
   const logoIsLocal = Boolean(seed.logo_url && !isHttpImageUrl(seed.logo_url));
   const initialLogoValue = logoIsLocal ? previousLogoUrl : seed.logo_url;
 

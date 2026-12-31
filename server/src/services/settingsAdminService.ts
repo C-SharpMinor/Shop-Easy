@@ -19,10 +19,16 @@ export async function updateVendorSettings(
       .maybeSingle();
 
     if (fetchError) {
-      throw new HttpError(500, `Failed to inspect store settings: ${fetchError.message}`);
+      console.error('[admin-settings] Failed to inspect store settings:', fetchError);
+      throw new HttpError(
+        500,
+        'Could not save your store settings right now. Please try again.',
+        undefined,
+        'SETTINGS_UPDATE_FAILED',
+      );
     }
     if (!existing) {
-      throw new HttpError(404, 'Store not found');
+      throw new HttpError(404, 'Store not found', undefined, 'STORE_NOT_FOUND');
     }
 
     previousLogoUrl = typeof existing.logo_url === 'string' ? existing.logo_url : null;
@@ -48,11 +54,17 @@ export async function updateVendorSettings(
     .maybeSingle();
 
   if (error) {
-    throw new HttpError(500, `Failed to update store settings: ${error.message}`);
+    console.error('[admin-settings] Failed to update store settings:', error);
+    throw new HttpError(
+      500,
+      'Could not save your store settings right now. Please try again.',
+      undefined,
+      'SETTINGS_UPDATE_FAILED',
+    );
   }
 
   if (!data) {
-    throw new HttpError(404, 'Store not found');
+    throw new HttpError(404, 'Store not found', undefined, 'STORE_NOT_FOUND');
   }
 
   const updatedVendor = mapVendorRowToPublic(data as Record<string, unknown>);

@@ -6,6 +6,10 @@ import {
   type CheckoutFieldErrors,
   hasCheckoutErrors,
   isPickupZone,
+  MAX_CHECKOUT_ADDRESS_LENGTH,
+  MAX_CHECKOUT_NAME_LENGTH,
+  MAX_CHECKOUT_NOTES_LENGTH,
+  MAX_CHECKOUT_PHONE_LENGTH,
   validateCheckoutForm,
 } from '../../lib/checkoutValidation';
 import { getContrastTextColor, getSafeAccentColor } from '../../lib/theme';
@@ -139,6 +143,7 @@ export function CheckoutDrawer({
         deliveryAddress: buyerProfile.deliveryAddress,
         orderNotes,
         itemCount: totalItemCount,
+        distinctItemCount: items.length,
       },
       zones,
     );
@@ -152,7 +157,9 @@ export function CheckoutDrawer({
           ? 'checkout-customer-phone'
           : errors.deliveryAddress
             ? 'checkout-delivery-address'
-            : null;
+            : errors.orderNotes
+              ? 'checkout-order-notes'
+              : null;
       if (firstErrorId) {
         document.getElementById(firstErrorId)?.focus();
       }
@@ -323,6 +330,11 @@ export function CheckoutDrawer({
                     </li>
                   ))}
                 </ul>
+                {fieldErrors.items ? (
+                  <p role="alert" className="mt-2 text-xs font-medium text-rose-600">
+                    {fieldErrors.items}
+                  </p>
+                ) : null}
               </section>
 
               {/* Delivery Zone Selector */}
@@ -397,6 +409,7 @@ export function CheckoutDrawer({
                     id="checkout-customer-name"
                     type="text"
                     autoComplete="name"
+                    maxLength={MAX_CHECKOUT_NAME_LENGTH}
                     required
                     value={buyerProfile.customerName}
                     onChange={(event) => {
@@ -433,6 +446,7 @@ export function CheckoutDrawer({
                     type="tel"
                     inputMode="tel"
                     autoComplete="tel"
+                    maxLength={MAX_CHECKOUT_PHONE_LENGTH}
                     required
                     value={buyerProfile.customerPhone}
                     onChange={(event) => {
@@ -463,16 +477,24 @@ export function CheckoutDrawer({
                   </div>
                 ) : (
                   <div>
-                    <label
-                      htmlFor="checkout-delivery-address"
-                      className="mb-1 block text-xs font-semibold text-stone-700"
-                    >
-                      Delivery Address <span className="text-rose-600">*</span>
-                    </label>
+                    <div className="mb-1 flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="checkout-delivery-address"
+                        className="text-xs font-semibold text-stone-700"
+                      >
+                        Delivery Address <span className="text-rose-600">*</span>
+                      </label>
+                      {buyerProfile.deliveryAddress.length > 200 ? (
+                        <span className="font-price text-[11px] text-stone-400">
+                          {buyerProfile.deliveryAddress.trim().length}/{MAX_CHECKOUT_ADDRESS_LENGTH}
+                        </span>
+                      ) : null}
+                    </div>
                     <textarea
                       id="checkout-delivery-address"
                       rows={2}
                       autoComplete="street-address"
+                      maxLength={MAX_CHECKOUT_ADDRESS_LENGTH}
                       required
                       value={buyerProfile.deliveryAddress}
                       onChange={(event) => {
@@ -499,25 +521,41 @@ export function CheckoutDrawer({
                 )}
 
                 <div>
-                  <label
-                    htmlFor="checkout-order-notes"
-                    className="mb-1 block text-xs font-semibold text-stone-700"
-                  >
-                    Order Notes <span className="font-normal text-stone-400">(optional)</span>
-                  </label>
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="checkout-order-notes"
+                      className="text-xs font-semibold text-stone-700"
+                    >
+                      Order Notes <span className="font-normal text-stone-400">(optional)</span>
+                    </label>
+                    {orderNotes.length > 300 ? (
+                      <span className="font-price text-[11px] text-stone-400">
+                        {orderNotes.trim().length}/{MAX_CHECKOUT_NOTES_LENGTH}
+                      </span>
+                    ) : null}
+                  </div>
                   <textarea
                     id="checkout-order-notes"
                     rows={2}
+                    maxLength={MAX_CHECKOUT_NOTES_LENGTH}
                     value={orderNotes}
                     onChange={(event) => {
-                      if (submitError) {
-                        onClearSubmitError();
-                      }
+                      clearError('orderNotes');
                       onOrderNotesChange(event.target.value);
                     }}
                     placeholder={vendor.order_notes_placeholder}
-                    className="w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-base text-stone-900 transition-colors placeholder:text-stone-400 focus:border-stone-500 focus:outline-none disabled:bg-stone-50 sm:text-sm"
+                    aria-invalid={Boolean(fieldErrors.orderNotes)}
+                    className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-base text-stone-900 transition-colors placeholder:text-stone-400 focus:outline-none disabled:bg-stone-50 sm:text-sm ${
+                      fieldErrors.orderNotes
+                        ? 'border-rose-500 focus:border-rose-600'
+                        : 'border-stone-200 focus:border-stone-500'
+                    }`}
                   />
+                  {fieldErrors.orderNotes ? (
+                    <p role="alert" className="mt-1 text-xs font-medium text-rose-600">
+                      {fieldErrors.orderNotes}
+                    </p>
+                  ) : null}
                 </div>
               </fieldset>
 

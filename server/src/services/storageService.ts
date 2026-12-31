@@ -19,12 +19,17 @@ export {
 
 let bucketReadyPromise: Promise<void> | null = null;
 
+/**
+ * Ensures the Supabase Storage bucket exists. Always resets the cached promise
+ * on any rejection (including transient network exceptions) so future uploads
+ * can recover automatically without a server restart.
+ */
 async function ensureStorageBucket(): Promise<void> {
   if (bucketReadyPromise) {
     return bucketReadyPromise;
   }
 
-  bucketReadyPromise = (async () => {
+  const pending = (async () => {
     const bucket = env.SUPABASE_STORAGE_BUCKET;
     const { data, error: getError } = await supabase.storage.getBucket(bucket);
 
@@ -39,29 +44,49 @@ async function ensureStorageBucket(): Promise<void> {
     });
 
     if (createError && !createError.message.toLowerCase().includes('already exists')) {
-      bucketReadyPromise = null;
+      console.error(`[storage] Bucket "${bucket}" unavailable:`, createError);
       throw new HttpError(
-        500,
-        `Storage bucket "${bucket}" is unavailable: ${createError.message}`,
+        503,
+        'Image storage is temporarily unavailable. Please try uploading again shortly.',
+        undefined,
+        'STORAGE_UNAVAILABLE',
       );
     }
-  })();
+  })().catch((err: unknown) => {
+    bucketReadyPromise = null;
+    if (err instanceof HttpError) {
+      throw err;
+    }
+    console.error('[storage] Unexpected storage bucket initialization error:', err);
+    throw new HttpError(
+      503,
+      'Image storage is temporarily unavailable. Please try uploading again shortly.',
+      undefined,
+      'STORAGE_UNAVAILABLE',
+    );
+  });
 
-  return bucketReadyPromise;
+  bucketReadyPromise = pending;
+  return pending;
 }
 
 export async function uploadVendorImage(vendorId: string, buffer: Buffer): Promise<string> {
   if (buffer.length === 0) {
-    throw new HttpError(400, 'Uploaded image file is empty');
+    throw new HttpError(400, 'Uploaded image file is empty', undefined, 'IMAGE_EMPTY');
   }
 
   if (buffer.length > MAX_IMAGE_UPLOAD_BYTES) {
-    throw new HttpError(413, 'Image is too large. Maximum size is 2MB.');
+    throw new HttpError(413, 'Image is too large. Maximum size is 2MB.', undefined, 'IMAGE_TOO_LARGE');
   }
 
   const format = detectImageFormat(buffer);
   if (!format) {
-    throw new HttpError(400, 'Unsupported image format. Upload a JPEG, PNG, or WebP photo.');
+    throw new HttpError(
+      400,
+      'Unsupported image format. Upload a JPEG, PNG, or WebP photo.',
+      undefined,
+      'IMAGE_UNSUPPORTED_FORMAT',
+    );
   }
 
   await ensureStorageBucket();
@@ -78,12 +103,23 @@ export async function uploadVendorImage(vendorId: string, buffer: Buffer): Promi
     });
 
   if (uploadError) {
-    throw new HttpError(500, `Failed to upload product image: ${uploadError.message}`);
+    console.error('[storage] Failed to upload vendor image:', uploadError);
+    throw new HttpError(
+      500,
+      'Could not upload image right now. Please try again in a moment.',
+      undefined,
+      'IMAGE_UPLOAD_FAILED',
+    );
   }
 
   const { data } = supabase.storage.from(bucket).getPublicUrl(objectPath);
   if (!data?.publicUrl) {
-    throw new HttpError(500, 'Failed to resolve uploaded image URL');
+    throw new HttpError(
+      500,
+      'Image uploaded, but its public URL could not be resolved. Please try again.',
+      undefined,
+      'IMAGE_URL_FAILED',
+    );
   }
 
   return data.publicUrl;

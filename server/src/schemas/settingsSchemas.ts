@@ -1,5 +1,10 @@
 import { z } from 'zod';
 import { normalizeWhatsAppDigits } from '../../../shared/delivery.js';
+import {
+  isAllowedExternalImageUrl,
+  sanitizeMultiLineText,
+  sanitizeSingleLineText,
+} from '../lib/inputSanitize.js';
 
 export const DEFAULT_ORDER_NOTES_PLACEHOLDER = 'Add any delivery instructions or notes';
 
@@ -38,23 +43,19 @@ const optionalLogoUrlSchema = z
     if (value === undefined || value === null) {
       return true;
     }
-    if (value.length > 2048) {
-      return false;
-    }
-    try {
-      const parsed = new URL(value);
-      return parsed.protocol === 'http:' || parsed.protocol === 'https:';
-    } catch {
-      return false;
-    }
-  }, 'Logo URL must be a valid http(s) link');
+    return isAllowedExternalImageUrl(value);
+  }, 'Logo URL must be a valid https:// link');
 
 const deliveryZoneSchema = z.object({
   label: z
     .string()
-    .trim()
-    .min(1, 'Delivery zone label is required')
-    .max(100, 'Delivery zone label is too long'),
+    .transform((value) => sanitizeSingleLineText(value))
+    .pipe(
+      z
+        .string()
+        .min(1, 'Delivery zone label is required')
+        .max(100, 'Delivery zone label must be 100 characters or less'),
+    ),
   fee: z
     .number({ error: 'Delivery fee must be a whole number in Naira' })
     .int('Delivery fee must be a whole number in Naira')
@@ -81,13 +82,18 @@ export const updateVendorSettingsBodySchema = z
   .object({
     name: z
       .string()
-      .trim()
-      .min(2, 'Store name must be at least 2 characters')
-      .max(120, 'Store name is too long')
+      .transform((value) => sanitizeSingleLineText(value))
+      .pipe(
+        z
+          .string()
+          .min(2, 'Store name must be at least 2 characters')
+          .max(120, 'Store name must be 120 characters or less'),
+      )
       .optional(),
     whatsapp_number: z
       .string()
       .trim()
+      .max(30, 'WhatsApp number is too long')
       .transform((value) => normalizeWhatsAppDigits(value))
       .refine(
         (digits) => digits.length >= 10 && digits.length <= 15,
@@ -107,14 +113,16 @@ export const updateVendorSettingsBodySchema = z
     delivery_zones: deliveryZonesSchema.optional(),
     bank_details: z
       .string()
-      .trim()
-      .max(600, 'Bank transfer details must be 600 characters or less')
+      .transform((value) => sanitizeMultiLineText(value))
+      .pipe(z.string().max(600, 'Bank transfer details must be 600 characters or less'))
       .optional(),
     order_notes_placeholder: z
       .string()
-      .trim()
-      .max(160, 'Order notes placeholder is too long')
-      .transform((value) => (value.length > 0 ? value : DEFAULT_ORDER_NOTES_PLACEHOLDER))
+      .transform((value) => {
+        const cleaned = sanitizeSingleLineText(value);
+        return cleaned.length > 0 ? cleaned : DEFAULT_ORDER_NOTES_PLACEHOLDER;
+      })
+      .pipe(z.string().max(160, 'Order notes placeholder must be 160 characters or less'))
       .optional(),
   })
   .refine(

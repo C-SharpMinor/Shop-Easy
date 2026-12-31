@@ -1,72 +1,95 @@
-export const MAX_FAILED_PIN_ATTEMPTS = 5;
-export const PIN_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
+import { MemoryRateLimiter, normalizeClientIp } from './rateLimiter.js';
 
-interface FailureRecord {
-  count: number;
-  resetAt: number;
-}
+export const MAX_FAILED_PIN_ATTEMPTS = 5;
+export const MAX_STORE_FAILED_PIN_ATTEMPTS = 20;
+export const PIN_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 
 export interface PinRateLimitStatus {
   allowed: boolean;
   retryAfterSeconds: number;
+  scope?: 'ip' | 'store';
 }
 
-const failureStore = new Map<string, FailureRecord>();
+const ipSlugLimiter = new MemoryRateLimiter({
+  maxRequests: MAX_FAILED_PIN_ATTEMPTS,
+  windowMs: PIN_RATE_LIMIT_WINDOW_MS,
+});
 
-function pruneExpiredEntries(now: number): void {
-  if (failureStore.size <= 1000) {
-    return;
-  }
-  for (const [key, record] of failureStore.entries()) {
-    if (record.resetAt <= now) {
-      failureStore.delete(key);
-    }
-  }
-}
+const storeAggregateLimiter = new MemoryRateLimiter({
+  maxRequests: MAX_STORE_FAILED_PIN_ATTEMPTS,
+  windowMs: PIN_RATE_LIMIT_WINDOW_MS,
+});
 
 export function buildPinRateLimitKey(ip: string | undefined, slug: string): string {
-  const normalizedIp = (ip || 'unknown').trim().toLowerCase();
+  const normalizedIp = normalizeClientIp(ip);
   const normalizedSlug = slug.trim().toLowerCase();
   return `${normalizedIp}:${normalizedSlug}`;
 }
 
+export function buildStorePinRateLimitKey(slug: string): string {
+  return `store:${slug.trim().toLowerCase()}`;
+}
+
 export function checkPinRateLimit(key: string, now = Date.now()): PinRateLimitStatus {
-  const record = failureStore.get(key);
-  if (!record) {
-    return { allowed: true, retryAfterSeconds: 0 };
+  const status = ipSlugLimiter.peek(key, now);
+  return {
+    allowed: status.allowed,
+    retryAfterSeconds: status.retryAfterSeconds,
+    ...(status.allowed ? {} : { scope: 'ip' }),
+  };
+}
+
+export function recordPinFailure(key: string, now = Date.now()): void {
+  ipSlugLimiter.increment(key, now);
+}
+
+export function clearPinFailures(key: string): void {
+  ipSlugLimiter.reset(key);
+}
+
+/**
+ * Dual-layer PIN brute-force check:
+ * 1. Per-(IP, slug): blocks after 5 failed attempts in 15 minutes.
+ * 2. Per-slug aggregate: blocks distributed rotating-IP attempts after 20 failures in 15 minutes.
+ */
+export function checkPinAttemptAllowed(
+  ip: string | undefined,
+  slug: string,
+  now = Date.now(),
+): PinRateLimitStatus {
+  const ipKey = buildPinRateLimitKey(ip, slug);
+  const ipStatus = ipSlugLimiter.peek(ipKey, now);
+  if (!ipStatus.allowed) {
+    return {
+      allowed: false,
+      retryAfterSeconds: ipStatus.retryAfterSeconds,
+      scope: 'ip',
+    };
   }
 
-  if (record.resetAt <= now) {
-    failureStore.delete(key);
-    return { allowed: true, retryAfterSeconds: 0 };
-  }
-
-  if (record.count >= MAX_FAILED_PIN_ATTEMPTS) {
-    const retryAfterSeconds = Math.max(1, Math.ceil((record.resetAt - now) / 1000));
-    return { allowed: false, retryAfterSeconds };
+  const storeKey = buildStorePinRateLimitKey(slug);
+  const storeStatus = storeAggregateLimiter.peek(storeKey, now);
+  if (!storeStatus.allowed) {
+    return {
+      allowed: false,
+      retryAfterSeconds: storeStatus.retryAfterSeconds,
+      scope: 'store',
+    };
   }
 
   return { allowed: true, retryAfterSeconds: 0 };
 }
 
-export function recordPinFailure(key: string, now = Date.now()): void {
-  pruneExpiredEntries(now);
-
-  const existing = failureStore.get(key);
-  if (!existing || existing.resetAt <= now) {
-    failureStore.set(key, {
-      count: 1,
-      resetAt: now + PIN_RATE_LIMIT_WINDOW_MS,
-    });
-    return;
-  }
-
-  failureStore.set(key, {
-    count: existing.count + 1,
-    resetAt: existing.resetAt,
-  });
+export function recordFailedPinAttempt(
+  ip: string | undefined,
+  slug: string,
+  now = Date.now(),
+): void {
+  ipSlugLimiter.increment(buildPinRateLimitKey(ip, slug), now);
+  storeAggregateLimiter.increment(buildStorePinRateLimitKey(slug), now);
 }
 
-export function clearPinFailures(key: string): void {
-  failureStore.delete(key);
+export function clearSuccessfulPinAttempt(ip: string | undefined, slug: string): void {
+  ipSlugLimiter.reset(buildPinRateLimitKey(ip, slug));
+  storeAggregateLimiter.reset(buildStorePinRateLimitKey(slug));
 }

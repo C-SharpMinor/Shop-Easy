@@ -159,8 +159,11 @@ export function validateSettingsDraft(draft: SettingsFormDraft): SettingsValidat
     } else {
       try {
         const parsed = new URL(trimmedLogo);
-        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-          errors.logoUrl = 'Logo URL must start with http:// or https://.';
+        const isLocalDevHttp =
+          parsed.protocol === 'http:' &&
+          (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1');
+        if (parsed.protocol !== 'https:' && !isLocalDevHttp) {
+          errors.logoUrl = 'Logo URL must start with https://.';
         }
       } catch {
         errors.logoUrl = 'Please enter a valid logo URL or clear the field.';

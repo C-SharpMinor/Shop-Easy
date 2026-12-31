@@ -95,17 +95,23 @@ export function LandingPage() {
             </span>
           </div>
 
-          <dl className="mt-4 grid grid-cols-2 gap-4 text-sm">
+          <dl
+            className={`mt-4 grid gap-4 text-sm ${
+              import.meta.env.VITE_HIDE_DEMO_PIN === 'true' ? 'grid-cols-1' : 'grid-cols-2'
+            }`}
+          >
             <div>
               <dt className="text-xs text-stone-500">Sample Price Format</dt>
               <dd className="font-price mt-1 font-semibold text-stone-900">
                 {formatNaira(10000)} – {formatNaira(55000)}
               </dd>
             </div>
-            <div>
-              <dt className="text-xs text-stone-500">Demo Admin PIN</dt>
-              <dd className="font-price mt-1 font-mono font-semibold text-stone-900">123456</dd>
-            </div>
+            {import.meta.env.VITE_HIDE_DEMO_PIN === 'true' ? null : (
+              <div>
+                <dt className="text-xs text-stone-500">Demo Admin PIN</dt>
+                <dd className="font-price mt-1 font-mono font-semibold text-stone-900">123456</dd>
+              </div>
+            )}
           </dl>
         </section>
 

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { normalizeWhatsAppDigits } from '../../../shared/delivery.js';
 import type { DeliveryZone } from '../../../shared/types.js';
+import { isAllowedExternalImageUrl } from '../lib/inputSanitize.js';
 import { PIN_REGEX } from './authSchemas.js';
 import {
   DEFAULT_ORDER_NOTES_PLACEHOLDER,
@@ -10,15 +11,10 @@ import {
 const UNSAFE_SCHEME_REGEX = /^[a-z][a-z0-9+.-]+:/i;
 
 /**
- * Returns true if the string is a valid `http://` or `https://` URL.
+ * Returns true if the string is a valid `https://` URL (or `http://localhost` for dev).
  */
 export function isHttpImageUrl(value: string): boolean {
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
-  } catch {
-    return false;
-  }
+  return isAllowedExternalImageUrl(value);
 }
 
 /**

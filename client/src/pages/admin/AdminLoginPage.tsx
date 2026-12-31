@@ -30,10 +30,20 @@ function getSafeRedirectTarget(slug: string, from?: string): string {
   return `/${encodeURIComponent(slug)}/admin/orders`;
 }
 
+function formatCountdown(seconds: number): string {
+  const clamped = Math.max(0, Math.ceil(seconds));
+  const mins = Math.floor(clamped / 60);
+  const secs = clamped % 60;
+  if (mins === 0) {
+    return `${secs}s`;
+  }
+  return `${mins}:${String(secs).padStart(2, '0')}`;
+}
+
 type BootState =
   | { status: 'checking' }
   | { status: 'not_found' }
-  | { status: 'ready'; vendor: VendorPublic | null };
+  | { status: 'ready'; vendor: VendorPublic | null; connectionWarning?: string };
 
 interface AdminLoginViewProps {
   slug?: string;
@@ -52,9 +62,26 @@ function AdminLoginView({ slug }: AdminLoginViewProps) {
   const [isInputFocused, setIsInputFocused] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [lockoutSecondsLeft, setLockoutSecondsLeft] = useState(0);
   const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
 
   const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const isLockedOut = lockoutSecondsLeft > 0;
+
+  useEffect(() => {
+    if (!isLockedOut) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      setLockoutSecondsLeft((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [isLockedOut]);
 
   useEffect(() => {
     if (!slug) {
@@ -87,7 +114,11 @@ function AdminLoginView({ slug }: AdminLoginViewProps) {
         return;
       }
 
-      setBootState({ status: 'ready', vendor: null });
+      const warningMessage =
+        storeError instanceof Error
+          ? storeError.message
+          : 'Could not reach ShopEasy right now. Check your connection before signing in.';
+      setBootState({ status: 'ready', vendor: null, connectionWarning: warningMessage });
     });
 
     return () => {
@@ -109,14 +140,14 @@ function AdminLoginView({ slug }: AdminLoginViewProps) {
   const handlePinChange = (rawValue: string) => {
     const digitsOnly = rawValue.replace(/\D/g, '').slice(0, 6);
     setPin(digitsOnly);
-    if (errorMessage) {
+    if (errorMessage && lockoutSecondsLeft === 0) {
       setErrorMessage(null);
     }
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!slug || isSubmitting) {
+    if (!slug || isSubmitting || lockoutSecondsLeft > 0) {
       return;
     }
 
@@ -136,10 +167,20 @@ function AdminLoginView({ slug }: AdminLoginViewProps) {
       const message =
         error instanceof Error ? error.message : 'Unable to sign in right now. Please try again.';
       setErrorMessage(message);
-      setPin('');
-      window.requestAnimationFrame(() => {
-        inputRef.current?.focus();
-      });
+
+      if (error instanceof ApiError && error.status === 429) {
+        const waitSeconds = error.retryAfterSeconds ?? 60;
+        setLockoutSecondsLeft(waitSeconds);
+      }
+
+      // Only wipe the typed PIN when the server explicitly says the PIN is incorrect.
+      // Keep the digits intact on transient offline/network/5xx errors so the vendor can retry.
+      if (error instanceof ApiError && error.status === 401) {
+        setPin('');
+        window.requestAnimationFrame(() => {
+          inputRef.current?.focus();
+        });
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -210,6 +251,7 @@ function AdminLoginView({ slug }: AdminLoginViewProps) {
               <img
                 src={vendor.logo_url}
                 alt={`${storeName} logo`}
+                referrerPolicy="no-referrer"
                 onError={() => setFailedLogoUrl(vendor.logo_url)}
                 className="h-14 w-14 rounded-2xl border border-stone-200 object-cover"
               />
@@ -233,6 +275,15 @@ function AdminLoginView({ slug }: AdminLoginViewProps) {
               Enter your 6-digit store PIN to manage orders and live prices.
             </p>
           </div>
+
+          {bootState.connectionWarning ? (
+            <div
+              role="alert"
+              className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs leading-relaxed font-medium text-amber-950"
+            >
+              {bootState.connectionWarning}
+            </div>
+          ) : null}
 
           {routeState.notice ? (
             <div
@@ -258,12 +309,13 @@ function AdminLoginView({ slug }: AdminLoginViewProps) {
                     <button
                       id="admin-pin-clear-button"
                       type="button"
+                      disabled={isSubmitting || isLockedOut}
                       onClick={() => {
                         setPin('');
-                        setErrorMessage(null);
+                        if (!isLockedOut) setErrorMessage(null);
                         inputRef.current?.focus();
                       }}
-                      className="inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-semibold text-stone-500 hover:bg-stone-100 hover:text-stone-800"
+                      className="inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-semibold text-stone-500 hover:bg-stone-100 hover:text-stone-800 disabled:opacity-50"
                     >
                       Clear
                     </button>
@@ -294,7 +346,7 @@ function AdminLoginView({ slug }: AdminLoginViewProps) {
                   autoComplete="one-time-code"
                   maxLength={6}
                   autoFocus
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || isLockedOut}
                   value={pin}
                   onChange={(event) => handlePinChange(event.target.value)}
                   onFocus={() => setIsInputFocused(true)}
@@ -308,7 +360,7 @@ function AdminLoginView({ slug }: AdminLoginViewProps) {
                   {PIN_SLOTS.map((slotIndex) => {
                     const digit = pin[slotIndex] ?? '';
                     const isFilled = digit.length > 0;
-                    const isCurrent = isInputFocused && slotIndex === activeSlotIndex;
+                    const isCurrent = isInputFocused && !isLockedOut && slotIndex === activeSlotIndex;
 
                     return (
                       <div
@@ -352,7 +404,7 @@ function AdminLoginView({ slug }: AdminLoginViewProps) {
             <button
               id="admin-login-submit"
               type="submit"
-              disabled={isSubmitting || pin.length !== 6}
+              disabled={isSubmitting || isLockedOut || pin.length !== 6}
               style={{ backgroundColor: accentColor, color: accentText }}
               className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold shadow-xs transition-all hover:opacity-95 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
             >
@@ -364,6 +416,10 @@ function AdminLoginView({ slug }: AdminLoginViewProps) {
                   />
                   <span>Verifying PIN...</span>
                 </>
+              ) : isLockedOut ? (
+                <span className="font-price">
+                  Locked · Try again in {formatCountdown(lockoutSecondsLeft)}
+                </span>
               ) : (
                 <span>Unlock Admin Portal</span>
               )}

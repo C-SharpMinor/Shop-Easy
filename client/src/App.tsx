@@ -1,4 +1,5 @@
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { AdminLayout } from './pages/admin/AdminLayout';
 import { AdminLoginPage } from './pages/admin/AdminLoginPage';
 import { AdminOrdersPage } from './pages/admin/AdminOrdersPage';
@@ -31,21 +32,23 @@ function NotFoundPage() {
 
 export function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<LandingPage />} />
-        <Route path="/:slug" element={<StorefrontPage />} />
-        <Route path="/:slug/order-sent" element={<OrderSentPage />} />
-        <Route path="/:slug/admin/login" element={<AdminLoginPage />} />
-        <Route path="/:slug/admin" element={<AdminLayout />}>
-          <Route index element={<Navigate to="orders" replace />} />
-          <Route path="orders" element={<AdminOrdersPage />} />
-          <Route path="products" element={<AdminProductsPage />} />
-          <Route path="settings" element={<AdminSettingsPage />} />
-        </Route>
-        <Route path="*" element={<NotFoundPage />} />
-      </Routes>
-    </BrowserRouter>
+    <ErrorBoundary>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/:slug" element={<StorefrontPage />} />
+          <Route path="/:slug/order-sent" element={<OrderSentPage />} />
+          <Route path="/:slug/admin/login" element={<AdminLoginPage />} />
+          <Route path="/:slug/admin" element={<AdminLayout />}>
+            <Route index element={<Navigate to="orders" replace />} />
+            <Route path="orders" element={<AdminOrdersPage />} />
+            <Route path="products" element={<AdminProductsPage />} />
+            <Route path="settings" element={<AdminSettingsPage />} />
+          </Route>
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </BrowserRouter>
+    </ErrorBoundary>
   );
 }
 

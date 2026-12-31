@@ -1,5 +1,9 @@
 export const MAX_IMAGE_EDGE = 800;
 export const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
+export const MAX_RAW_INPUT_BYTES = 15 * 1024 * 1024;
+
+const HEIC_EXTENSION_REGEX = /\.(heic|heif)$/i;
+const SAFE_IMAGE_EXTENSION_REGEX = /\.(jpe?g|png|webp|gif|bmp|avif)$/i;
 
 export interface Dimensions {
   width: number;
@@ -12,6 +16,50 @@ export interface CompressedImageResult {
   height: number;
   originalBytes: number;
   compressedBytes: number;
+}
+
+/**
+ * Validates file size and format before decoding into memory so oversized
+ * camera photos or unsupported HEIC/SVG files fail fast with clear copy.
+ */
+export function validateImageFileBeforeCompress(file: {
+  name: string;
+  type: string;
+  size: number;
+}): void {
+  const mime = (file.type || '').trim().toLowerCase();
+  const name = (file.name || '').trim();
+
+  if (file.size <= 0) {
+    throw new Error('The selected photo file is empty. Please choose another image.');
+  }
+
+  if (file.size > MAX_RAW_INPUT_BYTES) {
+    throw new Error(
+      'This photo is over 15MB and may be too large to process on mobile. Please pick a smaller image.',
+    );
+  }
+
+  if (mime === 'image/heic' || mime === 'image/heif' || HEIC_EXTENSION_REGEX.test(name)) {
+    throw new Error(
+      'iPhone HEIC photos are not supported directly. Please take a screenshot or export it as JPEG/PNG first.',
+    );
+  }
+
+  if (mime === 'image/svg+xml' || /\.svg$/i.test(name)) {
+    throw new Error('SVG files are not supported. Please choose a JPEG, PNG, or WebP photo.');
+  }
+
+  if (mime) {
+    if (!mime.startsWith('image/')) {
+      throw new Error('Please choose a JPEG, PNG, or WebP photo.');
+    }
+    return;
+  }
+
+  if (!SAFE_IMAGE_EXTENSION_REGEX.test(name)) {
+    throw new Error('Please choose a JPEG, PNG, or WebP photo.');
+  }
 }
 
 /**
@@ -95,9 +143,7 @@ async function encodeCanvas(canvas: HTMLCanvasElement, quality: number): Promise
  * before uploading to ShopEasy's backend.
  */
 export async function compressProductImage(file: File): Promise<CompressedImageResult> {
-  if (!file.type.startsWith('image/') || file.type === 'image/svg+xml') {
-    throw new Error('Please choose a JPEG, PNG, or WebP photo.');
-  }
+  validateImageFileBeforeCompress(file);
 
   let drawSource: CanvasImageSource;
   let sourceWidth: number;

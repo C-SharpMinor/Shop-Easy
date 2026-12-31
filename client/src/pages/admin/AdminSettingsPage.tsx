@@ -65,6 +65,7 @@ export function AdminSettingsPage() {
 
   const [isUploadingLogo, setIsUploadingLogo] = useState(false);
   const [logoUploadNote, setLogoUploadNote] = useState<string | null>(null);
+  const [logoUploadError, setLogoUploadError] = useState<string | null>(null);
   const [showLogoUrlField, setShowLogoUrlField] = useState(false);
   const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
 
@@ -80,10 +81,11 @@ export function AdminSettingsPage() {
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
     }
+    const durationMs = tone === 'error' ? 5500 : 2800;
     toastTimerRef.current = window.setTimeout(() => {
       setToast(null);
       toastTimerRef.current = null;
-    }, 2800);
+    }, durationMs);
   }, []);
 
   useEffect(() => {
@@ -151,6 +153,7 @@ export function AdminSettingsPage() {
     }
 
     setSubmitError(null);
+    setLogoUploadError(null);
     setLogoUploadNote(null);
     setIsUploadingLogo(true);
 
@@ -170,7 +173,7 @@ export function AdminSettingsPage() {
       }
       const message =
         error instanceof Error ? error.message : 'Logo upload failed. Please try again.';
-      setSubmitError(message);
+      setLogoUploadError(message);
     } finally {
       setIsUploadingLogo(false);
     }
@@ -181,6 +184,7 @@ export function AdminSettingsPage() {
     setErrors({ zoneErrors: {} });
     setSubmitError(null);
     setLogoUploadNote(null);
+    setLogoUploadError(null);
     setFailedLogoUrl(null);
   };
 
@@ -193,12 +197,38 @@ export function AdminSettingsPage() {
     const validationErrors = validateSettingsDraft(draft);
     if (hasSettingsErrors(validationErrors)) {
       setErrors(validationErrors);
-      setSubmitError('Please fix the highlighted fields before saving.');
+      setSubmitError('Please fix the highlighted fields above before saving.');
+
+      const firstZoneUid = Object.keys(validationErrors.zoneErrors)[0];
+      const firstErrorElementId = validationErrors.logoUrl
+        ? 'settings-logo-url-input'
+        : validationErrors.name
+          ? 'settings-store-name'
+          : validationErrors.whatsappNumber
+            ? 'settings-whatsapp-number'
+            : validationErrors.accentColor
+              ? 'settings-accent-hex'
+              : firstZoneUid
+                ? `zone-label-${firstZoneUid}`
+                : validationErrors.bankDetails
+                  ? 'settings-bank-details'
+                  : validationErrors.orderNotesPlaceholder
+                    ? 'settings-order-notes-placeholder'
+                    : null;
+
+      if (firstErrorElementId) {
+        const targetEl = document.getElementById(firstErrorElementId);
+        targetEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (targetEl instanceof HTMLElement) {
+          targetEl.focus();
+        }
+      }
       return;
     }
 
     setErrors({ zoneErrors: {} });
     setSubmitError(null);
+    setLogoUploadError(null);
     setIsSaving(true);
 
     try {
@@ -287,6 +317,7 @@ export function AdminSettingsPage() {
                 <img
                   src={trimmedLogoUrl}
                   alt={`${draft.name || vendor.name} logo preview`}
+                  referrerPolicy="no-referrer"
                   onError={() => setFailedLogoUrl(trimmedLogoUrl)}
                   className="h-14 w-14 shrink-0 rounded-2xl border border-stone-200 bg-white object-cover"
                 />
@@ -340,6 +371,7 @@ export function AdminSettingsPage() {
                         setDraft((prev) => ({ ...prev, logoUrl: '' }));
                         setFailedLogoUrl(null);
                         setLogoUploadNote(null);
+                        setLogoUploadError(null);
                       }}
                       className="inline-flex min-h-11 items-center rounded-xl px-2.5 text-xs font-semibold text-stone-500 hover:bg-stone-200/70 hover:text-rose-700"
                     >
@@ -358,6 +390,16 @@ export function AdminSettingsPage() {
               <p className="mt-2 text-[11px] font-medium text-emerald-800">{logoUploadNote}</p>
             ) : null}
 
+            {logoUploadError ? (
+              <p
+                id="settings-logo-upload-error"
+                role="alert"
+                className="mt-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs leading-relaxed font-medium text-rose-900"
+              >
+                {logoUploadError}
+              </p>
+            ) : null}
+
             <div className="mt-1">
               <button
                 type="button"
@@ -371,11 +413,13 @@ export function AdminSettingsPage() {
                 <input
                   id="settings-logo-url-input"
                   type="url"
+                  maxLength={2048}
                   disabled={isBusy}
                   value={draft.logoUrl}
                   onChange={(event) => {
                     setDraft((prev) => ({ ...prev, logoUrl: event.target.value }));
                     setFailedLogoUrl(null);
+                    setLogoUploadError(null);
                     setErrors((prev) => ({ ...prev, logoUrl: undefined }));
                   }}
                   placeholder="https://..."

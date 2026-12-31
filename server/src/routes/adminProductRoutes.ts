@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { HttpError } from '../middleware/errorHandler.js';
+import { adminImageUploadRateLimit } from '../middleware/rateLimiter.js';
 import { getAuthenticatedVendor, requireVendorAdmin } from '../middleware/requireVendorAdmin.js';
 import { uploadSingleImage } from '../middleware/uploadMiddleware.js';
 import {
@@ -72,6 +73,7 @@ adminProductRoutes.delete(
 adminProductRoutes.post(
   '/:slug/admin/upload',
   requireVendorAdmin,
+  adminImageUploadRateLimit,
   uploadSingleImage,
   async (req, res, next) => {
     try {
