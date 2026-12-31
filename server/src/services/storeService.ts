@@ -55,7 +55,13 @@ export async function getPublicVendorBySlug(slug: string): Promise<VendorPublic 
     .maybeSingle();
 
   if (vendorError) {
-    throw new HttpError(500, `Failed to load store: ${vendorError.message}`);
+    console.error('[store] Failed to load vendor:', vendorError);
+    throw new HttpError(
+      500,
+      'Unable to load this storefront right now. Please try again in a moment.',
+      undefined,
+      'STORE_LOAD_FAILED',
+    );
   }
 
   if (!vendorRow) {
@@ -79,7 +85,13 @@ export async function getPublicStoreBySlug(slug: string): Promise<StoreResponse 
     .order('created_at', { ascending: true });
 
   if (productsError) {
-    throw new HttpError(500, `Failed to load products: ${productsError.message}`);
+    console.error('[store] Failed to load products:', productsError);
+    throw new HttpError(
+      500,
+      'Unable to load products right now. Please try again in a moment.',
+      undefined,
+      'PRODUCTS_LOAD_FAILED',
+    );
   }
 
   const products: Product[] = (productRows ?? []).map((row) => ({

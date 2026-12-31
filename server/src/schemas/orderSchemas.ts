@@ -1,5 +1,8 @@
 import { z } from 'zod';
 import { sanitizePhoneDigits } from '../../../shared/delivery.js';
+import { sanitizeMultiLineText, sanitizeSingleLineText } from '../lib/inputSanitize.js';
+
+const ALLOWED_PHONE_CHARS_REGEX = /^[\d\s+\-().]+$/;
 
 export const slugParamSchema = z.object({
   slug: z
@@ -22,37 +25,57 @@ const orderItemInputSchema = z.object({
 export const createOrderBodySchema = z.object({
   customerName: z
     .string()
-    .trim()
-    .min(2, 'Please enter your full name')
-    .max(120, 'Name is too long'),
+    .transform((value) => sanitizeSingleLineText(value))
+    .pipe(
+      z
+        .string()
+        .min(2, 'Please enter your full name')
+        .max(120, 'Name must be 120 characters or less'),
+    ),
   customerPhone: z
     .string()
-    .trim()
-    .refine((value) => {
-      const digits = sanitizePhoneDigits(value);
-      return digits.length >= 10 && digits.length <= 15;
-    }, 'Enter a valid phone or WhatsApp number (10–15 digits)'),
+    .transform((value) => sanitizeSingleLineText(value))
+    .pipe(
+      z
+        .string()
+        .min(10, 'Enter a valid phone or WhatsApp number (10–15 digits)')
+        .max(30, 'Phone number is too long')
+        .regex(
+          ALLOWED_PHONE_CHARS_REGEX,
+          'Phone number may only contain digits, spaces, +, -, or parentheses',
+        )
+        .refine((value) => {
+          const digits = sanitizePhoneDigits(value);
+          return digits.length >= 10 && digits.length <= 15;
+        }, 'Enter a valid phone or WhatsApp number (10–15 digits)'),
+    ),
   deliveryZone: z
     .string()
-    .trim()
-    .min(1, 'Please select a delivery or pickup zone')
-    .max(120, 'Delivery zone label is too long'),
+    .transform((value) => sanitizeSingleLineText(value))
+    .pipe(
+      z
+        .string()
+        .min(1, 'Please select a delivery or pickup zone')
+        .max(120, 'Delivery zone label is too long'),
+    ),
   deliveryAddress: z
     .string()
-    .trim()
-    .max(300, 'Delivery address is too long')
     .optional()
-    .transform((value) => value ?? ''),
+    .transform((value) => (value ? sanitizeSingleLineText(value) : ''))
+    .pipe(z.string().max(300, 'Delivery address must be 300 characters or less')),
   orderNotes: z
     .string()
-    .trim()
-    .max(500, 'Order notes are too long')
     .optional()
-    .transform((value) => (value && value.length > 0 ? value : null)),
+    .transform((value) => {
+      if (!value) return null;
+      const cleaned = sanitizeMultiLineText(value);
+      return cleaned.length > 0 ? cleaned : null;
+    })
+    .pipe(z.string().max(500, 'Order notes must be 500 characters or less').nullable()),
   items: z
     .array(orderItemInputSchema)
     .min(1, 'Order must contain at least one item')
-    .max(50, 'Too many items in a single order'),
+    .max(50, 'You can include up to 50 different items in a single order'),
 });
 
 export type CreateOrderBody = z.infer<typeof createOrderBodySchema>;

@@ -38,6 +38,7 @@ export function AdminOrdersPage() {
   const navigate = useNavigate();
 
   const [statusFilter, setStatusFilter] = useState<OrderStatusFilter>('all');
+  const [loadedFilter, setLoadedFilter] = useState<OrderStatusFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [orders, setOrders] = useState<Order[]>([]);
   const [stats, setStats] = useState<AdminOrdersStats>(EMPTY_STATS);
@@ -55,10 +56,11 @@ export function AdminOrdersPage() {
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
     }
+    const durationMs = tone === 'error' ? 5500 : 2800;
     toastTimerRef.current = window.setTimeout(() => {
       setToast(null);
       toastTimerRef.current = null;
-    }, 2800);
+    }, durationMs);
   }, []);
 
   useEffect(() => {
@@ -90,6 +92,7 @@ export function AdminOrdersPage() {
       .then((response) => {
         setOrders(response.orders);
         setStats(response.stats);
+        setLoadedFilter(statusFilter);
         setLoadError(null);
         setHasLoadedOnce(true);
         setIsFetching(false);
@@ -138,7 +141,9 @@ export function AdminOrdersPage() {
           nextStatus,
         );
 
-        setStats(freshStats);
+        if (freshStats) {
+          setStats(freshStats);
+        }
         setOrders((prev) => {
           if (statusFilter !== 'all' && updatedOrder.status !== statusFilter) {
             return prev.filter((item) => item.id !== updatedOrder.id);
@@ -372,7 +377,23 @@ export function AdminOrdersPage() {
         </div>
       ) : null}
 
-      {visibleOrders.length === 0 ? (
+      {loadedFilter !== statusFilter && loadError ? (
+        <section className="rounded-3xl border border-stone-200 bg-white px-5 py-10 text-center shadow-xs">
+          <h2 className="font-display text-base font-bold text-stone-900">
+            Couldn&apos;t load {statusFilter === 'all' ? 'orders' : `${statusFilter} orders`}
+          </h2>
+          <p className="mt-1.5 text-xs leading-relaxed text-stone-600">
+            Check your connection and tap Retry to view this tab.
+          </p>
+          <button
+            type="button"
+            onClick={handleRefresh}
+            className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-stone-900 px-5 text-xs font-semibold text-white hover:bg-stone-800"
+          >
+            Retry
+          </button>
+        </section>
+      ) : visibleOrders.length === 0 ? (
         <section className="rounded-3xl border border-stone-200 bg-white px-5 py-12 text-center shadow-xs">
           <h2 className="font-display text-base font-bold text-stone-900">
             {searchQuery.trim()

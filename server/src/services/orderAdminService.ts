@@ -45,17 +45,18 @@ export function getLagosStartOfTodayIso(now: Date = new Date()): string {
 /**
  * Computes vendor summary strip metrics:
  * - ordersToday: non-cancelled orders created since 00:00 WAT today
- * - pendingCount: all open pending orders across all days
+ * - pendingCount: all open pending orders across all days (or explicit exact count)
  * - paidRevenueToday: sum of total for today's paid + delivered orders
  */
 export function computeAdminOrdersStats(
   rows: OrderStatRow[],
   startOfTodayIso: string,
+  exactPendingCount?: number,
 ): AdminOrdersStats {
   const startOfTodayMs = Date.parse(startOfTodayIso);
 
   let ordersToday = 0;
-  let pendingCount = 0;
+  let computedPendingCount = 0;
   let paidRevenueToday = 0;
 
   for (const row of rows) {
@@ -64,7 +65,7 @@ export function computeAdminOrdersStats(
     const isToday = Number.isFinite(createdAtMs) && createdAtMs >= startOfTodayMs;
 
     if (status === 'pending') {
-      pendingCount += 1;
+      computedPendingCount += 1;
     }
 
     if (isToday && status !== 'cancelled') {
@@ -79,7 +80,7 @@ export function computeAdminOrdersStats(
 
   return {
     ordersToday,
-    pendingCount,
+    pendingCount: exactPendingCount !== undefined ? Math.max(0, exactPendingCount) : computedPendingCount,
     paidRevenueToday,
   };
 }
@@ -126,23 +127,41 @@ function mapOrderRow(row: Record<string, unknown>): Order {
 export async function getVendorOrdersStats(vendorId: string): Promise<AdminOrdersStats> {
   const startOfTodayIso = getLagosStartOfTodayIso();
 
-  const { data, error } = await supabase
-    .from('orders')
-    .select('status, total, created_at')
-    .eq('vendor_id', vendorId)
-    .or(`status.eq.pending,created_at.gte.${startOfTodayIso}`);
+  // Separate exact pending head-count from today's orders so old pending orders
+  // cannot push the query over PostgREST's 1,000-row page limit.
+  const [pendingCountResult, todayRowsResult] = await Promise.all([
+    supabase
+      .from('orders')
+      .select('id', { count: 'exact', head: true })
+      .eq('vendor_id', vendorId)
+      .eq('status', 'pending'),
+    supabase
+      .from('orders')
+      .select('status, total, created_at')
+      .eq('vendor_id', vendorId)
+      .gte('created_at', startOfTodayIso),
+  ]);
 
-  if (error) {
-    throw new HttpError(500, `Failed to load order summary stats: ${error.message}`);
+  if (pendingCountResult.error || todayRowsResult.error) {
+    console.error('[admin-orders] Failed to load order summary stats:', {
+      pendingError: pendingCountResult.error,
+      todayError: todayRowsResult.error,
+    });
+    throw new HttpError(
+      500,
+      'Unable to load today’s order summary right now. Please try again.',
+      undefined,
+      'ORDER_STATS_FAILED',
+    );
   }
 
-  const statRows: OrderStatRow[] = (data ?? []).map((row) => ({
+  const statRows: OrderStatRow[] = (todayRowsResult.data ?? []).map((row) => ({
     status: String(row.status),
     total: Math.max(0, Math.round(Number(row.total ?? 0))),
     created_at: String(row.created_at ?? ''),
   }));
 
-  return computeAdminOrdersStats(statRows, startOfTodayIso);
+  return computeAdminOrdersStats(statRows, startOfTodayIso, pendingCountResult.count ?? 0);
 }
 
 export async function listVendorOrders(
@@ -163,7 +182,13 @@ export async function listVendorOrders(
   const [ordersResult, stats] = await Promise.all([ordersQuery, getVendorOrdersStats(vendorId)]);
 
   if (ordersResult.error) {
-    throw new HttpError(500, `Failed to load orders: ${ordersResult.error.message}`);
+    console.error('[admin-orders] Failed to load orders:', ordersResult.error);
+    throw new HttpError(
+      500,
+      'Unable to load your orders right now. Please try again.',
+      undefined,
+      'ORDERS_LOAD_FAILED',
+    );
   }
 
   const orders: Order[] = (ordersResult.data ?? []).map((row) =>
@@ -187,15 +212,29 @@ export async function updateVendorOrderStatus(
     .maybeSingle();
 
   if (error) {
-    throw new HttpError(500, `Failed to update order status: ${error.message}`);
+    console.error('[admin-orders] Failed to update order status:', error);
+    throw new HttpError(
+      500,
+      'Could not update the order status right now. Please try again.',
+      undefined,
+      'ORDER_UPDATE_FAILED',
+    );
   }
 
   if (!data) {
-    throw new HttpError(404, 'Order not found');
+    throw new HttpError(404, 'Order not found', undefined, 'ORDER_NOT_FOUND');
   }
 
   const order = mapOrderRow(data as Record<string, unknown>);
-  const stats = await getVendorOrdersStats(vendorId);
+
+  // The order status write already succeeded; degrade stats gracefully if a
+  // transient stats error occurs so we never report 500 for a committed update.
+  let stats: AdminOrdersStats | null = null;
+  try {
+    stats = await getVendorOrdersStats(vendorId);
+  } catch (statsErr) {
+    console.warn('[admin-orders] Status updated but stats refresh failed:', statsErr);
+  }
 
   return { order, stats };
 }

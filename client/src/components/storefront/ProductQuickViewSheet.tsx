@@ -99,6 +99,7 @@ export function ProductQuickViewSheet({
               <img
                 src={product.image_url}
                 alt={product.name}
+                referrerPolicy="no-referrer"
                 onError={() => setFailedImageUrl(product.image_url)}
                 className={`h-full w-full object-cover ${
                   product.in_stock ? '' : 'opacity-70 grayscale-[45%]'

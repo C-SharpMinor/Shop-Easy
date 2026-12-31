@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isAllowedExternalImageUrl, sanitizeSingleLineText } from '../lib/inputSanitize.js';
 import { slugParamSchema } from './orderSchemas.js';
 
 export const productIdParamSchema = slugParamSchema.extend({
@@ -34,20 +35,28 @@ const optionalImageUrlSchema = z
     if (value === undefined || value === null) {
       return true;
     }
-    if (value.length > 2048) {
-      return false;
-    }
-    try {
-      const parsed = new URL(value);
-      return parsed.protocol === 'http:' || parsed.protocol === 'https:';
-    } catch {
-      return false;
-    }
-  }, 'Image URL must be a valid http(s) link');
+    return isAllowedExternalImageUrl(value);
+  }, 'Image URL must be a valid https:// link');
 
 export const createProductBodySchema = z.object({
-  name: z.string().trim().min(1, 'Product name is required').max(140, 'Product name is too long'),
-  category: z.string().trim().min(1, 'Category is required').max(60, 'Category is too long'),
+  name: z
+    .string()
+    .transform((value) => sanitizeSingleLineText(value))
+    .pipe(
+      z
+        .string()
+        .min(1, 'Product name is required')
+        .max(140, 'Product name must be 140 characters or less'),
+    ),
+  category: z
+    .string()
+    .transform((value) => sanitizeSingleLineText(value))
+    .pipe(
+      z
+        .string()
+        .min(1, 'Category is required')
+        .max(60, 'Category must be 60 characters or less'),
+    ),
   price_ngn: priceNgnSchema,
   image_url: optionalImageUrlSchema.transform((value) => value ?? null),
   in_stock: z.boolean().optional().default(true),
@@ -58,15 +67,23 @@ export const updateProductBodySchema = z
   .object({
     name: z
       .string()
-      .trim()
-      .min(1, 'Product name is required')
-      .max(140, 'Product name is too long')
+      .transform((value) => sanitizeSingleLineText(value))
+      .pipe(
+        z
+          .string()
+          .min(1, 'Product name is required')
+          .max(140, 'Product name must be 140 characters or less'),
+      )
       .optional(),
     category: z
       .string()
-      .trim()
-      .min(1, 'Category is required')
-      .max(60, 'Category is too long')
+      .transform((value) => sanitizeSingleLineText(value))
+      .pipe(
+        z
+          .string()
+          .min(1, 'Category is required')
+          .max(60, 'Category must be 60 characters or less'),
+      )
       .optional(),
     price_ngn: priceNgnSchema.optional(),
     image_url: optionalImageUrlSchema,

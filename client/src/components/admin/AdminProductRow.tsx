@@ -105,6 +105,7 @@ export function AdminProductRow({
               alt={product.name}
               loading="lazy"
               decoding="async"
+              referrerPolicy="no-referrer"
               onError={() => setFailedImageUrl(product.image_url)}
               className={`h-full w-full object-cover ${
                 product.in_stock ? '' : 'opacity-60 grayscale-[45%]'

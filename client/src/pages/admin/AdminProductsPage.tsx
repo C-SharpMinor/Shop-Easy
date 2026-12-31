@@ -61,10 +61,11 @@ export function AdminProductsPage() {
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
     }
+    const durationMs = tone === 'error' ? 5500 : 2800;
     toastTimerRef.current = window.setTimeout(() => {
       setToast(null);
       toastTimerRef.current = null;
-    }, 2800);
+    }, durationMs);
   }, []);
 
   useEffect(() => {
@@ -182,6 +183,11 @@ export function AdminProductsPage() {
             : `${updated.name} marked out of stock`,
         );
       } catch (error: unknown) {
+        if (error instanceof ApiError && error.status === 404) {
+          setProducts((prev) => prev.filter((item) => item.id !== product.id));
+          showToast(`${product.name} was already deleted.`, 'error');
+          return;
+        }
         // Roll back optimistic state on error
         setProducts((prev) =>
           prev.map((item) =>
@@ -217,6 +223,11 @@ export function AdminProductsPage() {
         );
         showToast(`Updated ${updated.name} to ${formatNaira(updated.price_ngn)}`);
       } catch (error: unknown) {
+        if (error instanceof ApiError && error.status === 404) {
+          setProducts((prev) => prev.filter((item) => item.id !== product.id));
+          showToast(`${product.name} was already deleted.`, 'error');
+          return;
+        }
         if (redirectIfAuthExpired(error)) {
           return;
         }
@@ -245,6 +256,12 @@ export function AdminProductsPage() {
           showToast(`Added ${created.name}`);
         }
       } catch (error: unknown) {
+        if (editingProductId && error instanceof ApiError && error.status === 404) {
+          setProducts((prev) => prev.filter((item) => item.id !== editingProductId));
+          setFormModalState({ open: false });
+          showToast('This product was already deleted.', 'error');
+          return;
+        }
         if (redirectIfAuthExpired(error)) {
           return;
         }
@@ -262,6 +279,11 @@ export function AdminProductsPage() {
         setProducts((prev) => prev.filter((item) => item.id !== product.id));
         showToast(`Deleted ${product.name}`);
       } catch (error: unknown) {
+        if (error instanceof ApiError && error.status === 404) {
+          setProducts((prev) => prev.filter((item) => item.id !== product.id));
+          showToast(`${product.name} was already deleted.`, 'error');
+          return;
+        }
         if (redirectIfAuthExpired(error)) {
           return;
         }
@@ -526,6 +548,7 @@ export function AdminProductsPage() {
           existingCategories={categories}
           defaultSortOrder={nextDefaultSortOrder}
           onSave={handleSaveProductForm}
+          onAuthExpired={redirectIfAuthExpired}
           onClose={() => setFormModalState({ open: false })}
         />
       ) : null}

@@ -326,6 +326,16 @@ function StorefrontView({ slug }: StorefrontViewProps) {
                 setRemovedNoticeCount(removedCount);
               }
               setStoredCart(validItems);
+
+              setSelectedZoneLabel((currentZone) => {
+                if (
+                  currentZone &&
+                  freshStore.vendor.delivery_zones.some((zone) => zone.label === currentZone)
+                ) {
+                  return currentZone;
+                }
+                return freshStore.vendor.delivery_zones[0]?.label ?? '';
+              });
             })
             .catch(() => {
               // Keep displaying the 409 conflict alert even if background refresh fails

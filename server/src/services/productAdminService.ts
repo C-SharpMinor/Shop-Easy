@@ -30,7 +30,13 @@ export async function listVendorProducts(vendorId: string): Promise<Product[]> {
     .order('created_at', { ascending: true });
 
   if (error) {
-    throw new HttpError(500, `Failed to load products: ${error.message}`);
+    console.error('[admin-products] Failed to load products:', error);
+    throw new HttpError(
+      500,
+      'Unable to load your products right now. Please try again.',
+      undefined,
+      'PRODUCTS_LOAD_FAILED',
+    );
   }
 
   return (data ?? []).map((row) => mapProductRow(row as Record<string, unknown>));
@@ -55,7 +61,13 @@ export async function createVendorProduct(
     .single();
 
   if (error || !data) {
-    throw new HttpError(500, `Failed to create product: ${error?.message ?? 'Unknown error'}`);
+    console.error('[admin-products] Failed to create product:', error);
+    throw new HttpError(
+      500,
+      'Could not add this product right now. Please try again.',
+      undefined,
+      'PRODUCT_CREATE_FAILED',
+    );
   }
 
   return mapProductRow(data as Record<string, unknown>);
@@ -77,10 +89,16 @@ export async function updateVendorProduct(
       .maybeSingle();
 
     if (fetchError) {
-      throw new HttpError(500, `Failed to inspect product: ${fetchError.message}`);
+      console.error('[admin-products] Failed to inspect product before update:', fetchError);
+      throw new HttpError(
+        500,
+        'Could not update this product right now. Please try again.',
+        undefined,
+        'PRODUCT_UPDATE_FAILED',
+      );
     }
     if (!existing) {
-      throw new HttpError(404, 'Product not found');
+      throw new HttpError(404, 'Product not found', undefined, 'PRODUCT_NOT_FOUND');
     }
 
     previousImageUrl = typeof existing.image_url === 'string' ? existing.image_url : null;
@@ -103,11 +121,17 @@ export async function updateVendorProduct(
     .maybeSingle();
 
   if (error) {
-    throw new HttpError(500, `Failed to update product: ${error.message}`);
+    console.error('[admin-products] Failed to update product:', error);
+    throw new HttpError(
+      500,
+      'Could not update this product right now. Please try again.',
+      undefined,
+      'PRODUCT_UPDATE_FAILED',
+    );
   }
 
   if (!data) {
-    throw new HttpError(404, 'Product not found');
+    throw new HttpError(404, 'Product not found', undefined, 'PRODUCT_NOT_FOUND');
   }
 
   const updatedProduct = mapProductRow(data as Record<string, unknown>);
@@ -136,11 +160,17 @@ export async function deleteVendorProduct(
     .maybeSingle();
 
   if (error) {
-    throw new HttpError(500, `Failed to delete product: ${error.message}`);
+    console.error('[admin-products] Failed to delete product:', error);
+    throw new HttpError(
+      500,
+      'Could not delete this product right now. Please try again.',
+      undefined,
+      'PRODUCT_DELETE_FAILED',
+    );
   }
 
   if (!data) {
-    throw new HttpError(404, 'Product not found');
+    throw new HttpError(404, 'Product not found', undefined, 'PRODUCT_NOT_FOUND');
   }
 
   const oldImageUrl = typeof data.image_url === 'string' ? data.image_url : null;

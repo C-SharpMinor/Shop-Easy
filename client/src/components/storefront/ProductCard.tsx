@@ -46,6 +46,7 @@ export function ProductCard({
               alt={product.name}
               loading="lazy"
               decoding="async"
+              referrerPolicy="no-referrer"
               onError={() => setFailedImageUrl(product.image_url)}
               className={`h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03] ${
                 product.in_stock ? '' : 'opacity-65 grayscale-[45%]'

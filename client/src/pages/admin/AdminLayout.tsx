@@ -29,6 +29,7 @@ function AdminLayoutView({ slug }: AdminLayoutViewProps) {
   );
   const [reloadTick, setReloadTick] = useState(0);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
   const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -104,16 +105,21 @@ function AdminLayoutView({ slug }: AdminLayoutViewProps) {
       return;
     }
     setIsLoggingOut(true);
+    setLogoutError(null);
     try {
       await adminLogout(slug);
-    } catch {
-      // Redirect cleanly to login even if the logout request fails transiently
-    } finally {
-      setIsLoggingOut(false);
       navigate(`/${encodeURIComponent(slug)}/admin/login`, {
         replace: true,
         state: { notice: 'You have been signed out.' },
       });
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Could not sign out right now. Check your connection and try again.';
+      setLogoutError(`Sign out failed — you are still signed in on this device. ${message}`);
+    } finally {
+      setIsLoggingOut(false);
     }
   };
 
@@ -280,6 +286,7 @@ function AdminLayoutView({ slug }: AdminLayoutViewProps) {
               <img
                 src={vendor.logo_url}
                 alt={`${vendor.name} logo`}
+                referrerPolicy="no-referrer"
                 onError={() => setFailedLogoUrl(vendor.logo_url)}
                 className="h-9 w-9 shrink-0 rounded-xl border border-stone-200 object-cover"
               />
@@ -324,6 +331,33 @@ function AdminLayoutView({ slug }: AdminLayoutViewProps) {
       </header>
 
       <main className="mx-auto w-full max-w-2xl flex-1 px-4 pt-4 pb-24">
+        {logoutError ? (
+          <div
+            id="admin-logout-error"
+            role="alert"
+            className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs leading-relaxed font-medium text-rose-900"
+          >
+            <span className="min-w-0 flex-1">{logoutError}</span>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                disabled={isLoggingOut}
+                onClick={handleLogout}
+                className="inline-flex min-h-11 items-center rounded-xl bg-rose-700 px-3 text-xs font-bold text-white hover:bg-rose-800 disabled:opacity-50"
+              >
+                Retry
+              </button>
+              <button
+                type="button"
+                onClick={() => setLogoutError(null)}
+                className="inline-flex min-h-11 items-center rounded-xl px-2 text-xs font-semibold text-rose-800 hover:bg-rose-100"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        ) : null}
+
         <Outlet context={{ vendor, setVendor: handleSetVendor } satisfies AdminOutletContext} />
       </main>
 

@@ -12,6 +12,7 @@ interface ProductFormSheetProps {
   existingCategories: string[];
   defaultSortOrder: number;
   onSave: (payload: CreateProductRequest, editingProductId: string | null) => Promise<void>;
+  onAuthExpired?: (error: unknown) => boolean;
   onClose: () => void;
 }
 
@@ -22,6 +23,7 @@ export function ProductFormSheet({
   existingCategories,
   defaultSortOrder,
   onSave,
+  onAuthExpired,
   onClose,
 }: ProductFormSheetProps) {
   const isEditing = Boolean(product);
@@ -86,6 +88,9 @@ export function ProductFormSheet({
         `Uploaded (${compressed.width}×${compressed.height} · ${formatFileSize(compressed.compressedBytes)}, from ${formatFileSize(compressed.originalBytes)})`,
       );
     } catch (error: unknown) {
+      if (onAuthExpired?.(error)) {
+        return;
+      }
       setErrorMessage(
         error instanceof Error ? error.message : 'Photo upload failed. Please try again.',
       );
@@ -112,8 +117,18 @@ export function ProductFormSheet({
       return;
     }
 
+    if (trimmedName.length > 140) {
+      setErrorMessage('Product name must be 140 characters or less.');
+      return;
+    }
+
     if (!trimmedCategory) {
       setErrorMessage('Please enter or pick a category.');
+      return;
+    }
+
+    if (trimmedCategory.length > 60) {
+      setErrorMessage('Category must be 60 characters or less.');
       return;
     }
 
@@ -129,10 +144,17 @@ export function ProductFormSheet({
 
     const trimmedUrl = imageUrl.trim();
     if (trimmedUrl) {
+      if (trimmedUrl.length > 2048) {
+        setErrorMessage('Image URL is too long.');
+        return;
+      }
       try {
         const parsed = new URL(trimmedUrl);
-        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-          setErrorMessage('Image URL must start with http:// or https://.');
+        const isLocalDevHttp =
+          parsed.protocol === 'http:' &&
+          (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1');
+        if (parsed.protocol !== 'https:' && !isLocalDevHttp) {
+          setErrorMessage('Image URL must start with https://.');
           return;
         }
       } catch {
@@ -238,6 +260,7 @@ export function ProductFormSheet({
                     <img
                       src={trimmedImageUrl}
                       alt="Product preview"
+                      referrerPolicy="no-referrer"
                       onError={() => setFailedPreviewUrl(trimmedImageUrl)}
                       className="h-full w-full object-cover"
                     />
@@ -332,6 +355,7 @@ export function ProductFormSheet({
                   <input
                     id="product-image-url-input"
                     type="url"
+                    maxLength={2048}
                     disabled={isBusy}
                     value={imageUrl}
                     onChange={(event) => {
@@ -356,6 +380,7 @@ export function ProductFormSheet({
               <input
                 id="product-name-input"
                 type="text"
+                maxLength={140}
                 required
                 disabled={isBusy}
                 value={name}
@@ -376,6 +401,7 @@ export function ProductFormSheet({
               <input
                 id="product-category-input"
                 type="text"
+                maxLength={60}
                 required
                 disabled={isBusy}
                 value={category}

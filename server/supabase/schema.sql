@@ -58,7 +58,45 @@ create index if not exists idx_orders_vendor_id
 create index if not exists idx_orders_vendor_created_at
   on public.orders (vendor_id, created_at desc);
 
--- Supabase Storage bucket for compressed product photos (Slice 5)
-insert into storage.buckets (id, name, public)
-values ('product-images', 'product-images', true)
-on conflict (id) do nothing;
+-- Row Level Security (RLS)
+-- Express uses SUPABASE_SERVICE_ROLE_KEY (which bypasses RLS). Enabling RLS
+-- with no anon/authenticated policies blocks direct PostgREST access using
+-- the public anon key, protecting admin_pin_hash and customer PII.
+alter table public.vendors enable row level security;
+alter table public.products enable row level security;
+alter table public.orders enable row level security;
+
+-- Supabase Storage bucket for compressed product photos & store logos (≤ 2MB)
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'product-images',
+  'product-images',
+  true,
+  2097152,
+  array['image/jpeg', 'image/png', 'image/webp']
+)
+on conflict (id) do update
+set
+  public = excluded.public,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+-- Allow public read access to product-images while keeping uploads/deletes restricted to service_role
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_policies
+    where schemaname = 'storage'
+      and tablename = 'objects'
+      and policyname = 'Public read access for product-images'
+  ) then
+    create policy "Public read access for product-images"
+      on storage.objects
+      for select
+      to public
+      using (bucket_id = 'product-images');
+  end if;
+end
+$$;
+

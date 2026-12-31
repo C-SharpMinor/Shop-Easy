@@ -99,7 +99,7 @@ export interface UpdateOrderStatusRequest {
 
 export interface AdminOrderMutationResponse {
   order: Order;
-  stats: AdminOrdersStats;
+  stats: AdminOrdersStats | null;
 }
 
 export interface AdminLoginRequest {
@@ -151,7 +151,13 @@ export interface AdminSettingsResponse {
   vendor: VendorPublic;
 }
 
+export interface ApiValidationIssue {
+  path: string;
+  message: string;
+}
+
 export interface ApiErrorResponse {
   error: string;
+  code?: string;
   details?: unknown;
 }

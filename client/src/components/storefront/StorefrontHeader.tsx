@@ -33,6 +33,7 @@ export function StorefrontHeader({ vendor, totalCount, inStockCount }: Storefron
             <img
               src={vendor.logo_url}
               alt={`${vendor.name} logo`}
+              referrerPolicy="no-referrer"
               onError={() => setFailedLogoUrl(vendor.logo_url)}
               className="h-11 w-11 shrink-0 rounded-xl border border-stone-200 object-cover"
             />
