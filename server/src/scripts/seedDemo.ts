@@ -124,6 +124,7 @@ async function seedDemoStore() {
     .single();
 
   if (vendorError || !vendor) {
+    console.error(`Full Error:`, vendorError)
     throw new Error(`Failed to upsert demo vendor: ${vendorError?.message ?? 'Unknown error'}`);
   }
 
