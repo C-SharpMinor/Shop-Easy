@@ -27,13 +27,13 @@ export function StorefrontFilters({
   return (
     <section
       aria-label="Search and filter products"
-      className="sticky top-0 z-20 border-b border-stone-200/80 bg-stone-50/95 backdrop-blur-md"
+      className="sticky top-0 z-20 border-b border-stone-200/85 bg-stone-50/95 backdrop-blur-md"
     >
       <div className="mx-auto max-w-2xl space-y-2.5 px-4 py-3">
         <div className="flex items-center gap-2">
           <div className="relative min-w-0 flex-1">
             <svg
-              className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-stone-400"
+              className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-stone-500"
               viewBox="0 0 20 20"
               fill="none"
               stroke="currentColor"
@@ -51,7 +51,7 @@ export function StorefrontFilters({
               onChange={(event) => onSearchChange(event.target.value)}
               placeholder="Search items or categories..."
               aria-label="Search products"
-              className="h-11 w-full rounded-xl border border-stone-200 bg-white pr-11 pl-10 text-base text-stone-900 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors placeholder:text-stone-400 focus:border-stone-400 focus:outline-none sm:text-sm"
+              className="input-field h-11 w-full pr-11 pl-10 text-base text-stone-900 sm:text-sm"
             />
 
             {searchQuery ? (
@@ -60,7 +60,7 @@ export function StorefrontFilters({
                 type="button"
                 onClick={() => onSearchChange('')}
                 aria-label="Clear search"
-                className="absolute top-0 right-0 flex h-11 w-11 items-center justify-center text-stone-400 transition-colors hover:text-stone-700"
+                className="focus-ring absolute top-0 right-0 flex h-11 w-11 items-center justify-center rounded-xl text-stone-500 transition-colors hover:text-stone-800"
               >
                 <svg
                   className="h-4 w-4"
@@ -81,14 +81,14 @@ export function StorefrontFilters({
             type="button"
             aria-pressed={inStockOnly}
             onClick={onToggleInStockOnly}
-            className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-all active:scale-[0.98] ${
+            className={`focus-ring inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold whitespace-nowrap transition-colors active:scale-[0.985] ${
               inStockOnly
-                ? 'border-emerald-600/30 bg-emerald-50 text-emerald-900 shadow-[0_1px_2px_rgba(16,185,129,0.12)]'
-                : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300'
+                ? 'border-emerald-600/35 bg-emerald-50 text-emerald-900 shadow-[0_1px_2px_rgb(5_150_105/0.1)]'
+                : 'border-stone-200 bg-white text-stone-700 shadow-[0_1px_2px_rgb(12_10_9/0.025)] hover:border-stone-300 hover:text-stone-950'
             }`}
           >
             <span
-              className={`h-2 w-2 rounded-full transition-colors ${
+              className={`h-1.5 w-1.5 shrink-0 rounded-full transition-colors ${
                 inStockOnly ? 'bg-emerald-600' : 'bg-stone-300'
               }`}
               aria-hidden="true"
@@ -120,10 +120,10 @@ export function StorefrontFilters({
                       ? { backgroundColor: safeAccent, color: accentText, borderColor: safeAccent }
                       : undefined
                   }
-                  className={`inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm font-medium whitespace-nowrap transition-all active:scale-[0.98] ${
+                  className={`focus-ring inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-[13px] font-semibold whitespace-nowrap transition-colors active:scale-[0.985] ${
                     isActive
-                      ? 'shadow-xs'
-                      : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300 hover:text-stone-950'
+                      ? 'shadow-xs ring-1 ring-inset ring-black/8'
+                      : 'border-stone-200 bg-white text-stone-700 shadow-[0_1px_2px_rgb(12_10_9/0.02)] hover:border-stone-300 hover:bg-stone-100/60 hover:text-stone-950'
                   }`}
                 >
                   {category}

@@ -65,13 +65,13 @@ export function ProductQuickViewSheet({
     >
       <div
         onClick={onClose}
-        className="animate-fade-in fixed inset-0 bg-stone-950/45 backdrop-blur-[2px]"
+        className="animate-fade-in fixed inset-0 bg-stone-950/50 backdrop-blur-[2px]"
         aria-hidden="true"
       />
 
-      <div className="animate-sheet-up relative z-10 flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl">
+      <div className="surface-sheet animate-sheet-up relative z-10 flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl">
         <div className="flex items-center justify-center pt-2.5 pb-1 sm:hidden" aria-hidden="true">
-          <span className="h-1 w-10 rounded-full bg-stone-200" />
+          <span className="h-1 w-9 rounded-full bg-stone-300/90" />
         </div>
 
         <button
@@ -79,7 +79,7 @@ export function ProductQuickViewSheet({
           type="button"
           onClick={onClose}
           aria-label="Close product preview"
-          className="absolute top-3 right-3 z-20 flex h-11 w-11 items-center justify-center rounded-full bg-white/90 text-stone-700 shadow-sm backdrop-blur-xs transition-colors hover:bg-white hover:text-stone-950"
+          className="focus-ring absolute top-3 right-3 z-20 flex h-11 w-11 items-center justify-center rounded-full border border-stone-200/80 bg-white/92 text-stone-700 shadow-sm backdrop-blur-sm transition-colors hover:bg-white hover:text-stone-950"
         >
           <svg
             className="h-5 w-5"
@@ -93,8 +93,8 @@ export function ProductQuickViewSheet({
           </svg>
         </button>
 
-        <div className="overflow-y-auto">
-          <div className="relative aspect-square max-h-80 w-full overflow-hidden bg-stone-100">
+        <div className="overflow-y-auto overscroll-contain">
+          <div className="relative aspect-square max-h-80 w-full overflow-hidden border-b border-stone-100 bg-stone-100">
             {showImage && product.image_url ? (
               <img
                 src={product.image_url}
@@ -106,9 +106,9 @@ export function ProductQuickViewSheet({
                 }`}
               />
             ) : (
-              <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-stone-100 text-stone-400">
+              <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-stone-100 text-stone-500">
                 <svg
-                  className="h-10 w-10"
+                  className="h-10 w-10 text-stone-400"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
@@ -128,18 +128,18 @@ export function ProductQuickViewSheet({
 
           <div className="space-y-3 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold tracking-wide text-stone-500 uppercase">
+              <span className="text-xs font-semibold tracking-[0.04em] text-stone-500 uppercase">
                 {product.category}
               </span>
 
               {product.in_stock ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/20 bg-emerald-50 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-emerald-900">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" aria-hidden="true" />
                   In Stock
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-stone-200/80 px-2.5 py-1 text-xs font-semibold text-stone-700">
-                  <span className="h-1.5 w-1.5 rounded-full bg-stone-500" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-stone-100 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-stone-700">
+                  <span className="h-1.5 w-1.5 rounded-full bg-stone-400" aria-hidden="true" />
                   Out of Stock
                 </span>
               )}
@@ -147,16 +147,16 @@ export function ProductQuickViewSheet({
 
             <h2
               id="quick-view-product-title"
-              className="font-display text-xl leading-snug font-extrabold tracking-tight text-stone-950"
+              className="font-display text-xl leading-snug font-extrabold tracking-[-0.02em] text-stone-950"
             >
               {product.name}
             </h2>
 
-            <p className="font-price text-2xl font-extrabold tracking-tight text-stone-950">
+            <p className="font-price text-2xl font-extrabold tracking-[-0.025em] text-stone-950">
               {formatNaira(product.price_ngn)}
             </p>
 
-            <p className="border-t border-stone-100 pt-3 text-xs leading-relaxed text-stone-500">
+            <p className="border-t border-stone-100 pt-3 text-xs leading-relaxed text-stone-600">
               {product.in_stock
                 ? `Live price from ${vendorName}. Add to your order and confirm delivery in one tap.`
                 : `This item is currently marked out of stock by ${vendorName}.`}
@@ -168,7 +168,7 @@ export function ProductQuickViewSheet({
                   id="quick-view-out-of-stock"
                   type="button"
                   disabled
-                  className="inline-flex min-h-12 w-full cursor-not-allowed items-center justify-center rounded-xl bg-stone-100 px-4 text-sm font-semibold text-stone-400"
+                  className="inline-flex min-h-12 w-full cursor-not-allowed items-center justify-center rounded-xl border border-stone-200/80 bg-stone-100 px-4 text-sm font-semibold text-stone-500"
                 >
                   Currently Out of Stock
                 </button>
@@ -187,7 +187,7 @@ export function ProductQuickViewSheet({
                     type="button"
                     onClick={onClose}
                     style={{ backgroundColor: safeAccent, color: accentText }}
-                    className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-bold shadow-xs transition-opacity hover:opacity-95 active:scale-[0.99]"
+                    className="focus-ring inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-bold shadow-xs ring-1 ring-inset ring-black/8 transition-opacity hover:opacity-95 active:scale-[0.99]"
                   >
                     <span>Done</span>
                     <span className="font-price opacity-90">
@@ -201,7 +201,7 @@ export function ProductQuickViewSheet({
                   type="button"
                   onClick={() => onAdd(product.id)}
                   style={{ backgroundColor: safeAccent, color: accentText }}
-                  className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold shadow-xs transition-opacity hover:opacity-95 active:scale-[0.99]"
+                  className="focus-ring inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold shadow-xs ring-1 ring-inset ring-black/8 transition-opacity hover:opacity-95 active:scale-[0.99]"
                 >
                   <span>Add to Order</span>
                   <span className="font-price opacity-90">

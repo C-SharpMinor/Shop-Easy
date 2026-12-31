@@ -24,8 +24,8 @@ export function StorefrontHeader({ vendor, totalCount, inStockCount }: Storefron
         : `${inStockCount} of ${totalCount} in stock`;
 
   return (
-    <header className="border-b border-stone-200/80 bg-white">
-      <div className="h-1 w-full" style={{ backgroundColor: accentColor }} aria-hidden="true" />
+    <header className="border-b border-stone-200/85 bg-white">
+      <div className="h-[3px] w-full" style={{ backgroundColor: accentColor }} aria-hidden="true" />
 
       <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 py-3.5">
         <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -35,11 +35,11 @@ export function StorefrontHeader({ vendor, totalCount, inStockCount }: Storefron
               alt={`${vendor.name} logo`}
               referrerPolicy="no-referrer"
               onError={() => setFailedLogoUrl(vendor.logo_url)}
-              className="h-11 w-11 shrink-0 rounded-xl border border-stone-200 object-cover"
+              className="h-11 w-11 shrink-0 rounded-xl border border-stone-200/90 bg-stone-50 object-cover"
             />
           ) : (
             <span
-              className="font-display flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold tracking-tight shadow-xs"
+              className="font-display flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold tracking-tight shadow-xs ring-1 ring-inset ring-black/8"
               style={{ backgroundColor: accentColor, color: accentTextColor }}
               aria-hidden="true"
             >
@@ -48,12 +48,16 @@ export function StorefrontHeader({ vendor, totalCount, inStockCount }: Storefron
           )}
 
           <div className="min-w-0 flex-1">
-            <h1 className="font-display truncate text-lg leading-tight font-extrabold tracking-tight text-stone-950">
+            <h1 className="font-display truncate text-[1.0625rem] leading-tight font-extrabold tracking-[-0.02em] text-stone-950 sm:text-lg">
               {vendor.name}
             </h1>
-            <p className="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-stone-500">
+            <p className="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-stone-600">
               <span
-                className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"
+                className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${
+                  inStockCount > 0 || totalCount === 0
+                    ? 'bg-emerald-500 ring-2 ring-emerald-500/20'
+                    : 'bg-stone-400'
+                }`}
                 aria-hidden="true"
               />
               <span className="truncate">{stockSummary}</span>
@@ -65,10 +69,10 @@ export function StorefrontHeader({ vendor, totalCount, inStockCount }: Storefron
           id="storefront-admin-link"
           to={`/${encodeURIComponent(vendor.slug)}/admin/login`}
           aria-label="Store Admin Login"
-          className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-stone-200 bg-stone-50 px-3 text-xs font-semibold text-stone-700 transition-colors hover:border-stone-300 hover:bg-stone-100 hover:text-stone-950"
+          className="focus-ring inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-stone-200/95 bg-stone-50/90 px-3 text-xs font-semibold text-stone-700 transition-colors hover:border-stone-300 hover:bg-stone-100 hover:text-stone-950"
         >
           <svg
-            className="h-3.5 w-3.5 text-stone-500"
+            className="h-3.5 w-3.5 shrink-0 text-stone-500"
             viewBox="0 0 20 20"
             fill="none"
             stroke="currentColor"

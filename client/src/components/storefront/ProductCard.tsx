@@ -1,6 +1,7 @@
 import { formatNaira } from '@shared/formatNaira';
 import type { Product } from '@shared/types';
 import { useState } from 'react';
+import { getContrastTextColor, getSafeAccentColor } from '../../lib/theme';
 import { QuantityStepper } from './QuantityStepper';
 
 interface ProductCardProps {
@@ -24,22 +25,24 @@ export function ProductCard({
 }: ProductCardProps) {
   const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
   const showImage = Boolean(product.image_url) && failedImageUrl !== product.image_url;
+  const safeAccent = getSafeAccentColor(accentColor);
+  const accentText = getContrastTextColor(safeAccent);
 
   return (
     <article
-      className={`group flex h-full flex-col overflow-hidden rounded-2xl border transition-all duration-150 ${
+      className={`group flex h-full flex-col overflow-hidden rounded-2xl border transition-[border-color,box-shadow] duration-150 ${
         product.in_stock
-          ? 'border-stone-200/90 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:border-stone-300 hover:shadow-sm'
-          : 'border-stone-200/70 bg-stone-50/80'
+          ? 'border-stone-200/95 bg-white shadow-(--shadow-card) hover:border-stone-300 hover:shadow-(--shadow-elevated)'
+          : 'border-stone-200/75 bg-stone-100/55'
       }`}
     >
       <button
         id={`product-card-${product.id}`}
         type="button"
         onClick={() => onSelect(product)}
-        className="flex flex-1 flex-col text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-inset"
+        className="flex flex-1 flex-col text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900/25 focus-visible:ring-inset"
       >
-        <div className="relative aspect-square w-full overflow-hidden bg-stone-100">
+        <div className="relative aspect-square w-full overflow-hidden border-b border-stone-100 bg-stone-100">
           {showImage && product.image_url ? (
             <img
               src={product.image_url}
@@ -68,18 +71,21 @@ export function ProductCard({
                 />
                 <path d="M9.5 9V7a2.5 2.5 0 0 1 5 0v2" strokeLinecap="round" />
               </svg>
-              <span className="max-w-full truncate text-[11px] font-medium text-stone-400">
+              <span className="max-w-full truncate text-[11px] font-medium text-stone-500">
                 {product.category}
               </span>
             </div>
           )}
 
           {!product.in_stock ? (
-            <span className="absolute top-2.5 left-2.5 rounded-full bg-stone-900/85 px-2.5 py-1 text-[11px] font-semibold tracking-wide text-white backdrop-blur-xs">
+            <span className="absolute top-2 left-2 inline-flex items-center rounded-full bg-stone-950/82 px-2.5 py-1 text-[11px] font-semibold tracking-wide whitespace-nowrap text-white shadow-xs backdrop-blur-xs">
               Out of Stock
             </span>
           ) : quantity > 0 ? (
-            <span className="font-price absolute top-2.5 right-2.5 rounded-full bg-stone-900/85 px-2 py-0.5 text-[11px] font-bold text-white backdrop-blur-xs">
+            <span
+              style={{ backgroundColor: safeAccent, color: accentText }}
+              className="font-price absolute top-2 right-2 inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap shadow-sm ring-1 ring-inset ring-black/10"
+            >
               {quantity} in bag
             </span>
           ) : null}
@@ -87,9 +93,11 @@ export function ProductCard({
 
         <div className="flex flex-1 flex-col justify-between p-3 pb-2.5">
           <div>
-            <p className="truncate text-[11px] font-medium text-stone-500">{product.category}</p>
+            <p className="truncate text-[11px] font-medium tracking-[0.01em] text-stone-500">
+              {product.category}
+            </p>
             <h2
-              className={`font-display mt-0.5 line-clamp-2 text-[0.92rem] leading-snug font-bold tracking-tight ${
+              className={`font-display mt-0.5 line-clamp-2 text-[0.9rem] leading-[1.3] font-bold tracking-[-0.015em] ${
                 product.in_stock ? 'text-stone-900' : 'text-stone-500'
               }`}
             >
@@ -98,7 +106,7 @@ export function ProductCard({
           </div>
 
           <p
-            className={`font-price mt-2 text-[0.98rem] font-extrabold tracking-tight ${
+            className={`font-price mt-2 text-[0.975rem] leading-tight font-extrabold tracking-[-0.02em] ${
               product.in_stock ? 'text-stone-950' : 'text-stone-500'
             }`}
           >
@@ -112,7 +120,7 @@ export function ProductCard({
           <button
             type="button"
             disabled
-            className="flex h-11 w-full cursor-not-allowed items-center justify-center rounded-xl border border-stone-200/80 bg-stone-100 text-xs font-semibold text-stone-400"
+            className="flex h-11 w-full cursor-not-allowed items-center justify-center rounded-xl border border-stone-200/80 bg-stone-100 text-xs font-semibold text-stone-500"
           >
             Out of Stock
           </button>
@@ -131,7 +139,7 @@ export function ProductCard({
             id={`card-add-${product.id}`}
             type="button"
             onClick={() => onAdd(product.id)}
-            className="flex h-11 w-full items-center justify-center gap-1 rounded-xl border border-stone-200 bg-stone-50 text-sm font-semibold text-stone-900 transition-colors hover:border-stone-300 hover:bg-stone-100 active:scale-[0.98]"
+            className="focus-ring flex h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-stone-200/95 bg-stone-50/90 text-[13px] font-semibold text-stone-900 transition-colors hover:border-stone-300 hover:bg-stone-100 active:scale-[0.985]"
           >
             <svg
               className="h-4 w-4"

@@ -29,7 +29,7 @@ export function QuantityStepper({
 
   return (
     <div
-      className={`inline-flex items-center justify-between overflow-hidden rounded-xl border border-stone-200 bg-stone-50 ${containerWidth}`}
+      className={`inline-flex items-center justify-between overflow-hidden rounded-xl border border-stone-200/95 bg-stone-50 shadow-[0_1px_2px_rgb(12_10_9/0.025)] ${containerWidth}`}
       aria-label={`Quantity for ${productName}`}
     >
       <button
@@ -41,7 +41,7 @@ export function QuantityStepper({
             ? `Remove ${productName} from order`
             : `Decrease quantity of ${productName}`
         }
-        className={`flex ${buttonDimension} shrink-0 items-center justify-center text-stone-700 transition-colors hover:bg-stone-200/70 hover:text-stone-950 active:bg-stone-200`}
+        className={`flex ${buttonDimension} shrink-0 items-center justify-center border-r border-stone-200/80 text-stone-700 transition-colors hover:bg-stone-200/70 hover:text-stone-950 focus:outline-none focus-visible:bg-stone-200/80 active:bg-stone-200`}
       >
         {quantity <= 1 ? (
           <svg
@@ -70,10 +70,13 @@ export function QuantityStepper({
       </button>
 
       <span
+        role="status"
         aria-live="polite"
+        aria-atomic="true"
         className="font-price min-w-6 flex-1 text-center text-sm font-bold text-stone-950 select-none"
       >
         {quantity}
+        <span className="sr-only"> in order</span>
       </span>
 
       <button
@@ -83,8 +86,10 @@ export function QuantityStepper({
         disabled={isAtMax}
         aria-label={`Increase quantity of ${productName}`}
         style={!isAtMax ? { backgroundColor: safeAccent, color: accentText } : undefined}
-        className={`flex ${buttonDimension} shrink-0 items-center justify-center transition-opacity active:opacity-85 ${
-          isAtMax ? 'cursor-not-allowed bg-stone-200 text-stone-400' : 'hover:opacity-95'
+        className={`flex ${buttonDimension} shrink-0 items-center justify-center transition-opacity focus:outline-none focus-visible:opacity-90 active:opacity-85 ${
+          isAtMax
+            ? 'cursor-not-allowed bg-stone-200 text-stone-500'
+            : 'ring-1 ring-inset ring-black/8 hover:opacity-95'
         }`}
       >
         <svg

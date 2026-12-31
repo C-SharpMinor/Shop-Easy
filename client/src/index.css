@@ -5,14 +5,73 @@
   --font-display: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
 }
 
+/* === LAYER 1: PRIMITIVE TOKENS === */
+:root {
+  --stone-50: #fafaf9;
+  --stone-100: #f5f5f4;
+  --stone-200: #e7e5e4;
+  --stone-300: #d6d3d1;
+  --stone-400: #a8a29e;
+  --stone-500: #78716c;
+  --stone-600: #57534e;
+  --stone-700: #44403c;
+  --stone-800: #292524;
+  --stone-900: #1c1917;
+  --stone-950: #0c0a09;
+
+  --emerald-50: #ecfdf5;
+  --emerald-600: #059669;
+  --emerald-700: #047857;
+  --emerald-900: #064e3b;
+
+  --amber-50: #fffbeb;
+  --amber-200: #fde68a;
+  --amber-950: #451a03;
+
+  --rose-50: #fff1f2;
+  --rose-200: #fecdd3;
+  --rose-600: #e11d48;
+  --rose-900: #881337;
+
+  --radius-control: 0.75rem; /* 12px */
+  --radius-card: 1rem; /* 16px */
+  --radius-sheet: 1.5rem; /* 24px */
+
+  --duration-fast: 150ms;
+  --duration-sheet: 200ms;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* === LAYER 2: SEMANTIC TOKENS === */
+  --surface-canvas: var(--stone-50);
+  --surface-card: #ffffff;
+  --surface-subtle: var(--stone-100);
+  --surface-muted: rgb(245 245 244 / 0.85);
+  --surface-glass: rgb(255 255 255 / 0.95);
+  --surface-scrim: rgb(12 10 9 / 0.48);
+
+  --text-primary: var(--stone-950);
+  --text-secondary: var(--stone-700);
+  --text-muted: var(--stone-500);
+
+  --border-subtle: rgb(231 229 228 / 0.92);
+  --border-strong: var(--stone-300);
+  --ring-focus: rgb(28 25 23 / 0.2);
+
+  --shadow-card: 0 1px 2px rgb(12 10 9 / 0.04);
+  --shadow-elevated: 0 4px 12px -2px rgb(12 10 9 / 0.06), 0 1px 3px rgb(12 10 9 / 0.04);
+  --shadow-bar: 0 -6px 20px -4px rgb(12 10 9 / 0.08);
+  --shadow-sheet: 0 -12px 36px -6px rgb(12 10 9 / 0.18);
+}
+
 @layer base {
   html,
   body {
     overflow-x: clip;
     font-family: var(--font-sans);
-    background-color: #fafaf9;
-    color: #1c1917;
+    background-color: var(--surface-canvas);
+    color: var(--stone-900);
     -webkit-tap-highlight-color: transparent;
+    text-rendering: optimizeLegibility;
   }
 
   h1,
@@ -21,10 +80,82 @@
   h4 {
     font-family: var(--font-display);
   }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled),
+  [role="switch"]:not(:disabled),
+  [role="tab"]:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
 }
 
+/* === LAYER 3: COMPONENT & TYPOGRAPHY UTILITIES === */
 .font-price {
   font-variant-numeric: tabular-nums;
+}
+
+.surface-card {
+  background-color: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.surface-card-elevated {
+  background-color: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-elevated);
+}
+
+.surface-sheet {
+  background-color: var(--surface-card);
+  box-shadow: var(--shadow-sheet);
+}
+
+.focus-ring {
+  outline: none;
+}
+
+.focus-ring:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 1px var(--surface-card),
+    0 0 0 3px var(--ring-focus);
+}
+
+.input-field {
+  border-radius: var(--radius-control);
+  border: 1px solid var(--stone-200);
+  background-color: var(--surface-card);
+  box-shadow: 0 1px 2px rgb(12 10 9 / 0.025);
+  transition:
+    border-color var(--duration-fast) ease,
+    box-shadow var(--duration-fast) ease;
+}
+
+.input-field::placeholder {
+  color: var(--stone-400);
+}
+
+.input-field:hover:not(:disabled):not([aria-invalid="true"]) {
+  border-color: var(--stone-300);
+}
+
+.input-field:focus {
+  outline: none;
+  border-color: var(--stone-800);
+  box-shadow: 0 0 0 3px rgb(28 25 23 / 0.09);
+}
+
+.input-field[aria-invalid="true"] {
+  border-color: var(--rose-600);
+}
+
+.input-field[aria-invalid="true"]:focus {
+  outline: none;
+  border-color: var(--rose-600);
+  box-shadow: 0 0 0 3px rgb(225 29 72 / 0.14);
 }
 
 .no-scrollbar {
@@ -39,7 +170,7 @@
 @keyframes sheet-up {
   from {
     opacity: 0;
-    transform: translateY(20px);
+    transform: translateY(16px);
   }
   to {
     opacity: 1;
@@ -57,9 +188,22 @@
 }
 
 .animate-sheet-up {
-  animation: sheet-up 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: sheet-up var(--duration-sheet) var(--ease-out-expo) forwards;
 }
 
 .animate-fade-in {
-  animation: fade-in 150ms ease-out forwards;
+  animation: fade-in var(--duration-fast) ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-sheet-up,
+  .animate-fade-in {
+    animation: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
 }

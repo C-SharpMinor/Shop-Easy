@@ -355,8 +355,8 @@ function StorefrontView({ slug }: StorefrontViewProps) {
   if (loadState.status === 'not_found') {
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-5 py-12">
-        <div className="rounded-2xl border border-stone-200 bg-white p-6 text-center shadow-xs">
-          <p className="text-xs font-semibold tracking-widest text-stone-400 uppercase">404</p>
+        <div className="surface-card-elevated rounded-3xl p-6 text-center">
+          <p className="text-xs font-semibold tracking-widest text-stone-500 uppercase">404</p>
           <h1 className="font-display mt-2 text-2xl font-extrabold tracking-tight text-stone-950">
             Store not found
           </h1>
@@ -372,14 +372,14 @@ function StorefrontView({ slug }: StorefrontViewProps) {
             <Link
               id="not-found-demo-link"
               to="/demo-scents"
-              className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-stone-900 px-4 text-sm font-semibold text-white transition-colors hover:bg-stone-800"
+              className="focus-ring inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-stone-900 px-4 text-sm font-semibold text-white transition-colors hover:bg-stone-800"
             >
               Visit Demo Store (/demo-scents)
             </Link>
             <Link
               id="not-found-home-link"
               to="/"
-              className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-stone-200 bg-white px-4 text-sm font-semibold text-stone-700 transition-colors hover:bg-stone-50"
+              className="focus-ring inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-stone-200 bg-white px-4 text-sm font-semibold text-stone-700 transition-colors hover:bg-stone-50"
             >
               Back to ShopEasy Home
             </Link>
@@ -392,7 +392,7 @@ function StorefrontView({ slug }: StorefrontViewProps) {
   if (loadState.status === 'error') {
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-5 py-12">
-        <div className="rounded-2xl border border-stone-200 bg-white p-6 text-center shadow-xs">
+        <div className="surface-card-elevated rounded-3xl p-6 text-center">
           <p className="text-xs font-semibold tracking-widest text-amber-700 uppercase">
             Connection issue
           </p>
@@ -406,14 +406,14 @@ function StorefrontView({ slug }: StorefrontViewProps) {
               id="storefront-retry-button"
               type="button"
               onClick={handleRetry}
-              className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-stone-900 px-4 text-sm font-semibold text-white transition-colors hover:bg-stone-800"
+              className="focus-ring inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-stone-900 px-4 text-sm font-semibold text-white transition-colors hover:bg-stone-800"
             >
               Try Again
             </button>
             <Link
               id="error-home-link"
               to="/"
-              className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-stone-200 bg-white px-4 text-sm font-semibold text-stone-700 transition-colors hover:bg-stone-50"
+              className="focus-ring inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-stone-200 bg-white px-4 text-sm font-semibold text-stone-700 transition-colors hover:bg-stone-50"
             >
               Back to ShopEasy Home
             </Link>
@@ -465,7 +465,7 @@ function StorefrontView({ slug }: StorefrontViewProps) {
               type="button"
               onClick={() => setRemovedNoticeCount(0)}
               aria-label="Dismiss notice"
-              className="inline-flex min-h-11 shrink-0 items-center rounded-lg px-2.5 font-semibold text-amber-900 hover:bg-amber-100"
+              className="focus-ring inline-flex min-h-11 shrink-0 items-center rounded-lg px-2.5 font-semibold text-amber-900 hover:bg-amber-100"
             >
               Dismiss
             </button>
@@ -473,7 +473,7 @@ function StorefrontView({ slug }: StorefrontViewProps) {
         ) : null}
 
         {products.length === 0 ? (
-          <section className="rounded-2xl border border-stone-200 bg-white px-5 py-12 text-center shadow-xs">
+          <section className="surface-card px-5 py-12 text-center">
             <h2 className="font-display text-lg font-bold tracking-tight text-stone-900">
               Price list is being updated
             </h2>
@@ -482,7 +482,7 @@ function StorefrontView({ slug }: StorefrontViewProps) {
             </p>
           </section>
         ) : filteredProducts.length === 0 ? (
-          <section className="rounded-2xl border border-stone-200 bg-white px-5 py-12 text-center shadow-xs">
+          <section className="surface-card px-5 py-12 text-center">
             <h2 className="font-display text-lg font-bold tracking-tight text-stone-900">
               No matching products
             </h2>
@@ -494,7 +494,7 @@ function StorefrontView({ slug }: StorefrontViewProps) {
               id="storefront-clear-filters-button"
               type="button"
               onClick={handleClearFilters}
-              className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-stone-900 px-5 text-sm font-semibold text-white transition-colors hover:bg-stone-800"
+              className="focus-ring mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-stone-900 px-5 text-sm font-semibold text-white transition-colors hover:bg-stone-800"
             >
               Clear filters
             </button>
@@ -503,7 +503,7 @@ function StorefrontView({ slug }: StorefrontViewProps) {
           <>
             {hasActiveFilters ? (
               <div className="mb-3 flex items-center justify-between gap-2">
-                <p className="text-xs font-medium text-stone-500">
+                <p className="font-price text-xs font-medium text-stone-600">
                   Showing {filteredProducts.length} of {products.length}{' '}
                   {products.length === 1 ? 'item' : 'items'}
                 </p>
@@ -511,7 +511,7 @@ function StorefrontView({ slug }: StorefrontViewProps) {
                   id="storefront-reset-filters-inline"
                   type="button"
                   onClick={handleClearFilters}
-                  className="inline-flex min-h-11 items-center rounded-lg px-2.5 text-xs font-semibold text-stone-700 transition-colors hover:bg-stone-200/70 hover:text-stone-950"
+                  className="focus-ring inline-flex min-h-11 items-center rounded-lg px-2.5 text-xs font-semibold text-stone-700 transition-colors hover:bg-stone-200/70 hover:text-stone-950"
                 >
                   Reset filters
                 </button>
@@ -538,9 +538,9 @@ function StorefrontView({ slug }: StorefrontViewProps) {
         {vendor.delivery_zones.length > 0 ? (
           <section
             aria-label="Delivery rates"
-            className="mt-8 rounded-2xl border border-stone-200/90 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+            className="surface-card mt-8 p-4"
           >
-            <h2 className="font-display text-xs font-bold tracking-wider text-stone-500 uppercase">
+            <h2 className="font-display text-xs font-bold tracking-[0.04em] text-stone-600 uppercase">
               Delivery Zones
             </h2>
             <ul className="mt-2.5 divide-y divide-stone-100 text-sm">
@@ -550,7 +550,11 @@ function StorefrontView({ slug }: StorefrontViewProps) {
                   className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0"
                 >
                   <span className="min-w-0 truncate text-stone-700">{zone.label}</span>
-                  <span className="font-price shrink-0 font-semibold text-stone-900">
+                  <span
+                    className={`font-price shrink-0 font-semibold ${
+                      zone.fee === 0 ? 'text-emerald-700' : 'text-stone-900'
+                    }`}
+                  >
                     {zone.fee === 0 ? 'Free' : formatNaira(zone.fee)}
                   </span>
                 </li>
@@ -561,13 +565,16 @@ function StorefrontView({ slug }: StorefrontViewProps) {
       </main>
 
       <footer
-        className={`border-t border-stone-200/80 bg-white py-5 ${
+        className={`border-t border-stone-200/85 bg-white py-5 ${
           hasCartBar ? 'pb-24' : ''
         }`}
       >
         <div className="mx-auto flex max-w-2xl items-center justify-between px-4 text-xs text-stone-500">
-          <span>{vendor.name}</span>
-          <Link to="/" className="font-medium text-stone-600 transition-colors hover:text-stone-950">
+          <span className="truncate pr-3 font-medium text-stone-600">{vendor.name}</span>
+          <Link
+            to="/"
+            className="focus-ring shrink-0 rounded-md px-1 py-0.5 font-medium text-stone-600 transition-colors hover:text-stone-950"
+          >
             Powered by ShopEasy
           </Link>
         </div>

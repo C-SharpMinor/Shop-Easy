@@ -211,15 +211,15 @@ export function ProductFormSheet({
         aria-hidden="true"
       />
 
-      <div className="animate-sheet-up relative z-10 flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl">
-        <div className="flex items-center justify-center pt-2.5 sm:hidden" aria-hidden="true">
-          <span className="h-1 w-10 rounded-full bg-stone-200" />
+      <div className="surface-sheet animate-sheet-up relative z-10 flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl">
+        <div className="flex items-center justify-center pt-2.5 pb-1 sm:hidden" aria-hidden="true">
+          <span className="h-1 w-9 rounded-full bg-stone-300/90" />
         </div>
 
-        <header className="flex items-center justify-between gap-3 border-b border-stone-200/80 px-5 py-3.5">
+        <header className="flex items-center justify-between gap-3 border-b border-stone-200/85 px-5 py-3.5">
           <h2
             id="product-form-sheet-title"
-            className="font-display text-lg font-extrabold tracking-tight text-stone-950"
+            className="font-display text-lg font-extrabold tracking-[-0.02em] text-stone-950"
           >
             {isEditing ? 'Edit Product' : 'Add New Product'}
           </h2>
@@ -230,7 +230,7 @@ export function ProductFormSheet({
             disabled={isBusy}
             onClick={onClose}
             aria-label="Close product form"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-stone-100 text-stone-700 hover:bg-stone-200 hover:text-stone-950 disabled:opacity-50"
+            className="focus-ring flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-stone-200/80 bg-stone-100/90 text-stone-700 transition-colors hover:bg-stone-200 hover:text-stone-950 disabled:opacity-50"
           >
             <svg
               className="h-5 w-5"
@@ -251,9 +251,9 @@ export function ProductFormSheet({
           noValidate
           className="flex min-h-0 flex-1 flex-col"
         >
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-5">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-5">
             {/* Photo Upload */}
-            <div className="rounded-2xl border border-stone-200/90 bg-stone-50/70 p-3.5">
+            <div className="rounded-2xl border border-stone-200/95 bg-stone-50/75 p-3.5">
               <div className="flex items-center gap-3.5">
                 <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl border border-stone-200 bg-white">
                   {showPreviewImage ? (
@@ -265,9 +265,9 @@ export function ProductFormSheet({
                       className="h-full w-full object-cover"
                     />
                   ) : (
-                    <div className="flex h-full w-full flex-col items-center justify-center text-stone-400">
+                    <div className="flex h-full w-full flex-col items-center justify-center text-stone-500">
                       <svg
-                        className="h-6 w-6"
+                        className="h-6 w-6 text-stone-400"
                         viewBox="0 0 24 24"
                         fill="none"
                         stroke="currentColor"
@@ -299,7 +299,7 @@ export function ProductFormSheet({
                       type="button"
                       disabled={isBusy}
                       onClick={() => fileInputRef.current?.click()}
-                      className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3.5 text-xs font-bold text-stone-900 shadow-xs transition-colors hover:bg-stone-100 disabled:opacity-60"
+                      className="focus-ring inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3.5 text-xs font-bold text-stone-900 shadow-xs transition-colors hover:bg-stone-100 disabled:opacity-60"
                     >
                       {isUploading ? (
                         <>
@@ -324,7 +324,7 @@ export function ProductFormSheet({
                           setUploadNote(null);
                           setFailedPreviewUrl(null);
                         }}
-                        className="inline-flex min-h-11 items-center rounded-xl px-2.5 text-xs font-semibold text-stone-500 hover:bg-stone-200/60 hover:text-rose-700"
+                        className="focus-ring inline-flex min-h-11 items-center rounded-xl px-2.5 text-xs font-semibold text-stone-600 transition-colors hover:bg-stone-200/60 hover:text-rose-700"
                       >
                         Remove
                       </button>
@@ -346,7 +346,7 @@ export function ProductFormSheet({
                   id="product-toggle-url-field"
                   type="button"
                   onClick={() => setShowUrlField((current) => !current)}
-                  className="inline-flex min-h-11 items-center text-xs font-semibold text-stone-600 hover:text-stone-950"
+                  className="focus-ring inline-flex min-h-11 items-center rounded-lg px-1.5 text-xs font-semibold text-stone-600 transition-colors hover:text-stone-950"
                 >
                   {showUrlField ? 'Hide image URL' : 'Or paste image URL'}
                 </button>
@@ -363,7 +363,7 @@ export function ProductFormSheet({
                       setFailedPreviewUrl(null);
                     }}
                     placeholder="https://..."
-                    className="h-11 w-full rounded-xl border border-stone-200 bg-white px-3 text-base text-stone-900 placeholder:text-stone-400 focus:border-stone-500 focus:outline-none sm:text-sm"
+                    className="input-field h-11 w-full px-3 text-base text-stone-900 sm:text-sm"
                   />
                 ) : null}
               </div>
@@ -386,7 +386,7 @@ export function ProductFormSheet({
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 placeholder="e.g. Oud Royale 100ml EDP"
-                className="h-11 w-full rounded-xl border border-stone-200 bg-white px-3.5 text-base text-stone-900 placeholder:text-stone-400 focus:border-stone-500 focus:outline-none sm:text-sm"
+                className="input-field h-11 w-full px-3.5 text-base text-stone-900 sm:text-sm"
               />
             </div>
 
@@ -407,11 +407,11 @@ export function ProductFormSheet({
                 value={category}
                 onChange={(event) => setCategory(event.target.value)}
                 placeholder="e.g. Eau de Parfum, Perfume Oils, Gift Sets"
-                className="h-11 w-full rounded-xl border border-stone-200 bg-white px-3.5 text-base text-stone-900 placeholder:text-stone-400 focus:border-stone-500 focus:outline-none sm:text-sm"
+                className="input-field h-11 w-full px-3.5 text-base text-stone-900 sm:text-sm"
               />
 
               {existingCategories.length > 0 ? (
-                <div className="no-scrollbar -mx-1 mt-2 flex items-center gap-1.5 overflow-x-auto px-1 pb-0.5">
+                <div className="no-scrollbar -mx-1 mt-2 flex items-center gap-2 overflow-x-auto px-1 pb-0.5">
                   {existingCategories.map((existing) => {
                     const selected = category.trim().toLowerCase() === existing.toLowerCase();
                     return (
@@ -420,10 +420,10 @@ export function ProductFormSheet({
                         type="button"
                         disabled={isBusy}
                         onClick={() => setCategory(existing)}
-                        className={`inline-flex min-h-11 shrink-0 items-center rounded-full border px-3.5 text-xs font-medium transition-colors ${
+                        className={`focus-ring inline-flex min-h-11 shrink-0 items-center rounded-full border px-3.5 text-xs font-semibold whitespace-nowrap transition-colors ${
                           selected
                             ? 'border-stone-900 bg-stone-900 text-white'
-                            : 'border-stone-200 bg-stone-50 text-stone-700 hover:border-stone-300'
+                            : 'border-stone-200 bg-stone-50 text-stone-700 hover:border-stone-300 hover:text-stone-950'
                         }`}
                       >
                         {existing}
@@ -446,7 +446,7 @@ export function ProductFormSheet({
                 <div className="relative">
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-sm font-bold text-stone-400"
+                    className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-sm font-bold text-stone-500"
                   >
                     ₦
                   </span>
@@ -462,7 +462,7 @@ export function ProductFormSheet({
                       setPriceText(event.target.value.replace(/[^\d]/g, '').slice(0, 9))
                     }
                     placeholder="45000"
-                    className="font-price h-11 w-full rounded-xl border border-stone-200 bg-white pr-3 pl-7 text-base font-bold text-stone-950 placeholder:font-normal placeholder:text-stone-400 focus:border-stone-500 focus:outline-none sm:text-sm"
+                    className="input-field font-price h-11 w-full pr-3 pl-7 text-base font-bold text-stone-950 placeholder:font-normal sm:text-sm"
                   />
                 </div>
                 {parsedPreviewPrice !== null && Number.isFinite(parsedPreviewPrice) ? (
@@ -486,14 +486,14 @@ export function ProductFormSheet({
                   disabled={isBusy}
                   value={sortOrderText}
                   onChange={(event) => setSortOrderText(event.target.value)}
-                  className="font-price h-11 w-full rounded-xl border border-stone-200 bg-white px-3.5 text-base text-stone-900 focus:border-stone-500 focus:outline-none sm:text-sm"
+                  className="input-field font-price h-11 w-full px-3.5 text-base text-stone-900 sm:text-sm"
                 />
-                <p className="mt-1 text-[11px] text-stone-400">Lower shows first</p>
+                <p className="mt-1 text-[11px] text-stone-500">Lower shows first</p>
               </div>
             </div>
 
             {/* In Stock Switch */}
-            <div className="flex items-center justify-between gap-3 rounded-2xl border border-stone-200/80 bg-stone-50/70 px-4 py-2.5">
+            <div className="flex items-center justify-between gap-3 rounded-2xl border border-stone-200/85 bg-stone-50/75 px-4 py-2.5">
               <div>
                 <p className="text-sm font-semibold text-stone-900">Available in stock</p>
                 <p className="text-xs text-stone-500">Buyers can add this item to their order</p>
@@ -506,10 +506,10 @@ export function ProductFormSheet({
                 aria-checked={inStock}
                 disabled={isBusy}
                 onClick={() => setInStock((current) => !current)}
-                className="flex min-h-11 items-center pl-2"
+                className="group/switch flex min-h-11 items-center pl-2 focus:outline-none"
               >
                 <span
-                  className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors ${
+                  className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors group-focus-visible/switch:ring-2 group-focus-visible/switch:ring-stone-900/30 group-focus-visible/switch:ring-offset-2 ${
                     inStock ? 'bg-emerald-600' : 'bg-stone-300'
                   }`}
                 >
@@ -533,13 +533,13 @@ export function ProductFormSheet({
             ) : null}
           </div>
 
-          <footer className="border-t border-stone-200/80 bg-white px-5 pt-3 pb-[max(0.85rem,env(safe-area-inset-bottom))]">
+          <footer className="border-t border-stone-200/85 bg-white px-5 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
             <button
               id="product-form-submit"
               type="submit"
               disabled={isBusy}
               style={{ backgroundColor: safeAccent, color: accentText }}
-              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold shadow-xs transition-opacity hover:opacity-95 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+              className="focus-ring inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold shadow-xs ring-1 ring-inset ring-black/8 transition-opacity hover:opacity-95 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isSaving ? (
                 <>

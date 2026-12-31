@@ -1,6 +1,7 @@
 import { formatNaira } from '@shared/formatNaira';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
+import { copyTextToClipboard } from '../lib/clipboard';
 import {
   hasAttemptedAutoRedirect,
   isStoredOrderConfirmation,
@@ -9,38 +10,6 @@ import {
   type StoredOrderConfirmation,
 } from '../lib/orderConfirmationStorage';
 import { getSafeAccentColor } from '../lib/theme';
-
-async function copyTextToClipboard(text: string): Promise<boolean> {
-  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch {
-      // Fall through to legacy textarea copy for restricted in-app webviews
-    }
-  }
-
-  if (typeof document === 'undefined') {
-    return false;
-  }
-
-  try {
-    const textarea = document.createElement('textarea');
-    textarea.value = text;
-    textarea.setAttribute('readonly', '');
-    textarea.style.position = 'fixed';
-    textarea.style.opacity = '0';
-    textarea.style.pointerEvents = 'none';
-    document.body.appendChild(textarea);
-    textarea.focus();
-    textarea.select();
-    const copied = document.execCommand('copy');
-    document.body.removeChild(textarea);
-    return copied;
-  } catch {
-    return false;
-  }
-}
 
 export function OrderSentPage() {
   const { slug } = useParams();
@@ -119,7 +88,7 @@ export function OrderSentPage() {
 
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-5 py-12">
-        <div className="rounded-2xl border border-stone-200 bg-white p-6 text-center shadow-xs">
+        <div className="surface-card-elevated rounded-3xl p-6 text-center">
           <h1 className="font-display text-xl font-extrabold tracking-tight text-stone-950">
             No recent order found
           </h1>
@@ -130,7 +99,7 @@ export function OrderSentPage() {
             <Link
               id="order-sent-missing-back-store"
               to={storePath}
-              className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-stone-900 px-5 text-sm font-semibold text-white transition-colors hover:bg-stone-800"
+              className="focus-ring inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-stone-900 px-5 text-sm font-semibold text-white transition-colors hover:bg-stone-800"
             >
               {slug ? 'Back to Store' : 'Go to ShopEasy Home'}
             </Link>
@@ -145,36 +114,36 @@ export function OrderSentPage() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-stone-50 text-stone-900">
-      <div className="h-1 w-full" style={{ backgroundColor: accentColor }} aria-hidden="true" />
+      <div className="h-[3px] w-full" style={{ backgroundColor: accentColor }} aria-hidden="true" />
 
       <main className="mx-auto w-full max-w-lg flex-1 space-y-4 px-4 py-6 sm:py-10">
-        <section className="rounded-3xl border border-stone-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(0,0,0,0.04)] sm:p-6">
+        <section className="surface-card-elevated rounded-3xl p-5 sm:p-6">
           <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-emerald-700 uppercase">
-                <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-                  <svg
-                    className="h-3 w-3"
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.4"
-                    aria-hidden="true"
-                  >
-                    <path d="M3.5 8.5 6.5 11.5 12.5 5" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </span>
+            <div className="min-w-0">
+              <p className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/20 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold tracking-wide whitespace-nowrap text-emerald-800 uppercase">
+                <svg
+                  className="h-3.5 w-3.5 shrink-0 text-emerald-700"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  aria-hidden="true"
+                >
+                  <path d="M3.5 8.5 6.5 11.5 12.5 5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
                 Order Logged
               </p>
-              <h1 className="font-display mt-1.5 text-2xl font-extrabold tracking-tight text-stone-950">
+              <h1 className="font-display mt-2 text-2xl font-extrabold tracking-[-0.025em] text-stone-950">
                 {confirmation.orderCode}
               </h1>
-              <p className="mt-0.5 text-sm text-stone-600">{confirmation.vendorName}</p>
+              <p className="mt-0.5 text-sm leading-snug font-medium text-stone-600">
+                {confirmation.vendorName}
+              </p>
             </div>
 
-            <div className="shrink-0 rounded-2xl bg-stone-50 px-3.5 py-2 text-right">
+            <div className="shrink-0 rounded-2xl border border-stone-200/85 bg-stone-50 px-3.5 py-2 text-right">
               <p className="text-[11px] font-medium text-stone-500">Total</p>
-              <p className="font-price text-lg font-extrabold tracking-tight text-stone-950">
+              <p className="font-price text-lg font-extrabold tracking-[-0.02em] text-stone-950">
                 {formatNaira(confirmation.total)}
               </p>
             </div>
@@ -184,7 +153,7 @@ export function OrderSentPage() {
             <a
               id="order-sent-open-whatsapp"
               href={confirmation.whatsappUrl}
-              className="inline-flex min-h-13 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 text-sm font-bold text-white shadow-xs transition-all hover:bg-emerald-800 active:scale-[0.99]"
+              className="focus-ring inline-flex min-h-13 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 text-sm font-bold text-white shadow-xs transition-colors hover:bg-emerald-800 active:scale-[0.99]"
             >
               <svg
                 className="h-5 w-5 shrink-0"
@@ -210,7 +179,7 @@ export function OrderSentPage() {
               id="order-sent-copy-summary"
               type="button"
               onClick={() => handleCopy(confirmation.formattedSummary, 'summary')}
-              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-stone-300 bg-white px-5 text-sm font-semibold text-stone-900 transition-colors hover:border-stone-400 hover:bg-stone-50 active:scale-[0.99]"
+              className="focus-ring inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-stone-300 bg-white px-5 text-sm font-semibold text-stone-900 transition-colors hover:border-stone-400 hover:bg-stone-50 active:scale-[0.99]"
             >
               {copiedTarget === 'summary' ? (
                 <>
@@ -250,9 +219,9 @@ export function OrderSentPage() {
               </p>
             ) : null}
 
-            <p className="pt-0.5 text-center text-xs leading-relaxed text-stone-500">
+            <p className="pt-0.5 text-center text-xs leading-relaxed text-stone-600">
               Opening WhatsApp automatically. If it didn&apos;t open inside Instagram or your
-              browser, tap <span className="font-semibold text-stone-700">Open WhatsApp Now</span>{' '}
+              browser, tap <span className="font-semibold text-stone-800">Open WhatsApp Now</span>{' '}
               or copy your order summary above.
             </p>
           </div>
@@ -261,11 +230,11 @@ export function OrderSentPage() {
         {confirmation.bankDetails.trim() ? (
           <section
             aria-label="Vendor bank transfer details"
-            className="rounded-2xl border border-stone-200/90 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+            className="surface-card p-4"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
-                <h2 className="font-display text-xs font-bold tracking-wider text-stone-500 uppercase">
+                <h2 className="font-display text-xs font-bold tracking-[0.04em] text-stone-600 uppercase">
                   Bank Transfer Details
                 </h2>
                 <p className="mt-1.5 text-sm font-semibold whitespace-pre-line text-stone-900">
@@ -276,9 +245,13 @@ export function OrderSentPage() {
                 id="order-sent-copy-bank"
                 type="button"
                 onClick={() => handleCopy(confirmation.bankDetails, 'bank')}
-                className="inline-flex min-h-11 shrink-0 items-center rounded-xl border border-stone-200 bg-stone-50 px-3 text-xs font-semibold text-stone-700 transition-colors hover:bg-stone-100 hover:text-stone-950"
+                className="focus-ring inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-stone-200 bg-stone-50 px-3 text-xs font-semibold text-stone-700 transition-colors hover:bg-stone-100 hover:text-stone-950"
               >
-                {copiedTarget === 'bank' ? 'Copied!' : 'Copy'}
+                {copiedTarget === 'bank' ? (
+                  <span className="text-emerald-800">Copied!</span>
+                ) : (
+                  <span>Copy</span>
+                )}
               </button>
             </div>
             <p className="mt-2 text-xs text-stone-500">
@@ -289,12 +262,12 @@ export function OrderSentPage() {
 
         <section
           aria-label="Itemized order summary"
-          className="rounded-2xl border border-stone-200/90 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+          className="surface-card p-4"
         >
-          <h2 className="font-display text-xs font-bold tracking-wider text-stone-500 uppercase">
+          <h2 className="font-display text-xs font-bold tracking-[0.04em] text-stone-600 uppercase">
             Order Summary
           </h2>
-          <pre className="mt-2.5 overflow-x-auto rounded-xl bg-stone-50 p-3.5 font-sans text-xs leading-relaxed whitespace-pre-wrap text-stone-800 select-all">
+          <pre className="mt-2.5 overflow-x-auto rounded-xl border border-stone-200/75 bg-stone-50 p-3.5 font-sans text-xs leading-relaxed whitespace-pre-wrap text-stone-800 select-all">
             {confirmation.formattedSummary}
           </pre>
         </section>
@@ -303,7 +276,7 @@ export function OrderSentPage() {
           <Link
             id="order-sent-back-store"
             to={storePath}
-            className="inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-stone-200 bg-white px-5 text-sm font-semibold text-stone-700 transition-colors hover:bg-stone-100 hover:text-stone-950"
+            className="focus-ring inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-stone-200 bg-white px-5 text-sm font-semibold text-stone-700 transition-colors hover:bg-stone-100 hover:text-stone-950"
           >
             Back to {confirmation.vendorName}
           </Link>

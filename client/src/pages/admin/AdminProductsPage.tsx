@@ -326,7 +326,7 @@ export function AdminProductsPage() {
 
   if (loadState.status === 'error') {
     return (
-      <section className="rounded-3xl border border-stone-200 bg-white p-6 text-center shadow-xs">
+      <section className="surface-card-elevated rounded-3xl p-6 text-center">
         <h1 className="font-display text-lg font-extrabold text-stone-950">
           Couldn&apos;t load products
         </h1>
@@ -338,7 +338,7 @@ export function AdminProductsPage() {
             setLoadState({ status: 'loading' });
             setReloadTick((tick) => tick + 1);
           }}
-          className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-stone-900 px-5 text-sm font-semibold text-white hover:bg-stone-800"
+          className="focus-ring mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-stone-900 px-5 text-sm font-semibold text-white transition-colors hover:bg-stone-800"
         >
           Try Again
         </button>
@@ -350,10 +350,10 @@ export function AdminProductsPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="font-display text-xl font-extrabold tracking-tight text-stone-950">
+          <h1 className="font-display text-xl font-extrabold tracking-[-0.02em] text-stone-950">
             Price Sheet
           </h1>
-          <p className="mt-0.5 text-xs font-medium text-stone-500">
+          <p className="font-price mt-0.5 text-xs font-medium text-stone-600">
             {products.length} {products.length === 1 ? 'item' : 'items'} · {inStockCount} in stock
             {outOfStockCount > 0 ? ` · ${outOfStockCount} out` : ''}
           </p>
@@ -364,7 +364,7 @@ export function AdminProductsPage() {
           type="button"
           onClick={() => setFormModalState({ open: true, product: null })}
           style={{ backgroundColor: safeAccent, color: accentText }}
-          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold shadow-xs transition-opacity hover:opacity-95 active:scale-[0.98]"
+          className="focus-ring inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold shadow-xs ring-1 ring-inset ring-black/8 transition-opacity hover:opacity-95 active:scale-[0.985]"
         >
           <svg
             className="h-4 w-4"
@@ -384,7 +384,7 @@ export function AdminProductsPage() {
         <section aria-label="Filter price sheet" className="space-y-2.5">
           <div className="relative">
             <svg
-              className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-stone-400"
+              className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-stone-500"
               viewBox="0 0 20 20"
               fill="none"
               stroke="currentColor"
@@ -401,14 +401,14 @@ export function AdminProductsPage() {
               onChange={(event) => setSearchQuery(event.target.value)}
               placeholder="Search your products..."
               aria-label="Search products"
-              className="h-11 w-full rounded-xl border border-stone-200 bg-white pr-11 pl-10 text-base text-stone-900 shadow-[0_1px_2px_rgba(0,0,0,0.03)] placeholder:text-stone-400 focus:border-stone-400 focus:outline-none sm:text-sm"
+              className="input-field h-11 w-full pr-11 pl-10 text-base text-stone-900 sm:text-sm"
             />
             {searchQuery ? (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
                 aria-label="Clear search"
-                className="absolute top-0 right-0 flex h-11 w-11 items-center justify-center text-stone-400 hover:text-stone-700"
+                className="focus-ring absolute top-0 right-0 flex h-11 w-11 items-center justify-center rounded-xl text-stone-500 transition-colors hover:text-stone-800"
               >
                 <svg
                   className="h-4 w-4"
@@ -447,16 +447,20 @@ export function AdminProductsPage() {
                       ? { backgroundColor: safeAccent, color: accentText, borderColor: safeAccent }
                       : undefined
                   }
-                  className={`inline-flex min-h-11 shrink-0 items-center rounded-full border px-3.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+                  className={`font-price focus-ring inline-flex min-h-11 shrink-0 items-center rounded-full border px-3.5 text-xs font-semibold whitespace-nowrap transition-colors ${
                     active
-                      ? 'shadow-xs'
-                      : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300'
+                      ? 'shadow-xs ring-1 ring-inset ring-black/8'
+                      : 'border-stone-200 bg-white text-stone-700 shadow-[0_1px_2px_rgb(12_10_9/0.02)] hover:border-stone-300 hover:bg-stone-100/60 hover:text-stone-950'
                   }`}
                 >
                   {option.label}
                 </button>
               );
             })}
+
+            {categories.length > 0 ? (
+              <span className="h-5 w-px shrink-0 bg-stone-200" aria-hidden="true" />
+            ) : null}
 
             {categories.map((cat) => {
               const active = categoryFilter === cat;
@@ -473,10 +477,10 @@ export function AdminProductsPage() {
                       ? { backgroundColor: safeAccent, color: accentText, borderColor: safeAccent }
                       : undefined
                   }
-                  className={`inline-flex min-h-11 shrink-0 items-center rounded-full border px-3.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+                  className={`focus-ring inline-flex min-h-11 shrink-0 items-center rounded-full border px-3.5 text-xs font-semibold whitespace-nowrap transition-colors ${
                     active
-                      ? 'shadow-xs'
-                      : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300'
+                      ? 'shadow-xs ring-1 ring-inset ring-black/8'
+                      : 'border-stone-200 bg-white text-stone-700 shadow-[0_1px_2px_rgb(12_10_9/0.02)] hover:border-stone-300 hover:bg-stone-100/60 hover:text-stone-950'
                   }`}
                 >
                   {cat}
@@ -488,7 +492,7 @@ export function AdminProductsPage() {
       ) : null}
 
       {products.length === 0 ? (
-        <section className="rounded-3xl border border-stone-200 bg-white px-5 py-12 text-center shadow-xs">
+        <section className="surface-card px-5 py-12 text-center">
           <h2 className="font-display text-lg font-bold text-stone-900">No products yet</h2>
           <p className="mt-1.5 text-sm text-stone-600">
             Add your first product to publish a live Naira price sheet for your buyers.
@@ -497,13 +501,13 @@ export function AdminProductsPage() {
             type="button"
             onClick={() => setFormModalState({ open: true, product: null })}
             style={{ backgroundColor: safeAccent, color: accentText }}
-            className="mt-5 inline-flex min-h-12 items-center justify-center rounded-xl px-5 text-sm font-bold shadow-xs"
+            className="focus-ring mt-5 inline-flex min-h-12 items-center justify-center rounded-xl px-5 text-sm font-bold shadow-xs ring-1 ring-inset ring-black/8"
           >
             + Add First Product
           </button>
         </section>
       ) : filteredProducts.length === 0 ? (
-        <section className="rounded-3xl border border-stone-200 bg-white px-5 py-10 text-center shadow-xs">
+        <section className="surface-card px-5 py-10 text-center">
           <h2 className="font-display text-base font-bold text-stone-900">No matching products</h2>
           <p className="mt-1 text-xs text-stone-600">
             Clear your search or filter to see all {products.length} items.
@@ -516,7 +520,7 @@ export function AdminProductsPage() {
                 setStockFilter('all');
                 setCategoryFilter('All');
               }}
-              className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-stone-900 px-4 text-xs font-semibold text-white"
+              className="focus-ring mt-4 inline-flex min-h-11 items-center rounded-xl bg-stone-900 px-4 text-xs font-semibold text-white transition-colors hover:bg-stone-800"
             >
               Reset filters
             </button>
@@ -556,17 +560,17 @@ export function AdminProductsPage() {
       {toast ? (
         <div
           role="status"
-          className="fixed inset-x-4 bottom-20 z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl px-4 py-3 text-xs font-semibold shadow-lg animate-sheet-up"
+          className="animate-sheet-up fixed inset-x-4 bottom-20 z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl px-4 py-1.5 text-xs font-semibold shadow-lg"
           style={{
             backgroundColor: toast.tone === 'error' ? '#9f1239' : '#1c1917',
             color: '#ffffff',
           }}
         >
-          <span className="min-w-0 flex-1">{toast.text}</span>
+          <span className="min-w-0 flex-1 py-1.5">{toast.text}</span>
           <button
             type="button"
             onClick={() => setToast(null)}
-            className="shrink-0 rounded-lg px-2 py-1 text-white/80 hover:text-white"
+            className="focus-ring inline-flex min-h-11 shrink-0 items-center rounded-xl px-3 text-xs font-bold text-white/85 transition-colors hover:bg-white/10 hover:text-white"
           >
             OK
           </button>

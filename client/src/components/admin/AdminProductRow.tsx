@@ -93,12 +93,12 @@ export function AdminProductRow({
       id={`admin-product-row-${product.id}`}
       className={`rounded-2xl border p-3.5 transition-colors ${
         product.in_stock
-          ? 'border-stone-200/90 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]'
-          : 'border-stone-200/70 bg-stone-50/90'
+          ? 'border-stone-200/95 bg-white shadow-(--shadow-card)'
+          : 'border-stone-200/75 bg-stone-100/55'
       }`}
     >
       <div className="flex items-start gap-3">
-        <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-stone-200/80 bg-stone-100">
+        <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-stone-200/85 bg-stone-100">
           {showImage && product.image_url ? (
             <img
               src={product.image_url}
@@ -112,7 +112,7 @@ export function AdminProductRow({
               }`}
             />
           ) : (
-            <div className="flex h-full w-full items-center justify-center text-stone-400">
+            <div className="flex h-full w-full items-center justify-center text-stone-500">
               <svg
                 className="h-5 w-5"
                 viewBox="0 0 24 24"
@@ -132,23 +132,29 @@ export function AdminProductRow({
         </div>
 
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[11px] font-semibold tracking-wide text-stone-500 uppercase">
+          <p className="truncate text-[11px] font-semibold tracking-[0.04em] text-stone-500 uppercase">
             {product.category}
           </p>
           <h2
-            className={`font-display mt-0.5 line-clamp-2 text-sm leading-snug font-bold tracking-tight ${
+            className={`font-display mt-0.5 line-clamp-2 text-sm leading-snug font-bold tracking-[-0.015em] ${
               product.in_stock ? 'text-stone-950' : 'text-stone-500'
             }`}
           >
             {product.name}
           </h2>
-          <p
-            className={`mt-1 text-[11px] font-semibold ${
-              product.in_stock ? 'text-emerald-700' : 'text-stone-500'
-            }`}
-          >
-            {product.in_stock ? 'In Stock' : 'Out of Stock'}
-          </p>
+          <div className="mt-1.5">
+            {product.in_stock ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/20 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-emerald-900">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" aria-hidden="true" />
+                In Stock
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-stone-100 px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-stone-600">
+                <span className="h-1.5 w-1.5 rounded-full bg-stone-400" aria-hidden="true" />
+                Out of Stock
+              </span>
+            )}
+          </div>
         </div>
 
         <button
@@ -159,10 +165,10 @@ export function AdminProductRow({
           aria-label={`Mark ${product.name} as ${product.in_stock ? 'out of stock' : 'in stock'}`}
           disabled={isTogglingStock || isDeleting}
           onClick={() => onToggleStock(product)}
-          className="flex min-h-11 shrink-0 items-center pl-2 focus:outline-none disabled:opacity-60"
+          className="group/switch flex min-h-11 shrink-0 items-center pl-2 focus:outline-none disabled:opacity-60"
         >
           <span
-            className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors ${
+            className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors group-focus-visible/switch:ring-2 group-focus-visible/switch:ring-stone-900/30 group-focus-visible/switch:ring-offset-2 ${
               product.in_stock ? 'bg-emerald-600' : 'bg-stone-300'
             }`}
           >
@@ -204,7 +210,8 @@ export function AdminProductRow({
                     }
                   }}
                   aria-label={`Price in Naira for ${product.name}`}
-                  className="font-price h-11 w-full rounded-xl border border-stone-400 bg-white pr-3 pl-7 text-base font-bold text-stone-950 focus:border-stone-900 focus:outline-none sm:text-sm"
+                  aria-invalid={Boolean(priceError)}
+                  className="input-field font-price h-11 w-full pr-3 pl-7 text-base font-bold text-stone-950 sm:text-sm"
                 />
               </div>
 
@@ -212,7 +219,7 @@ export function AdminProductRow({
                 id={`admin-price-save-${product.id}`}
                 type="submit"
                 disabled={isSavingPrice}
-                className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl bg-stone-900 px-4 text-xs font-bold text-white transition-colors hover:bg-stone-800 disabled:opacity-60"
+                className="focus-ring inline-flex h-11 shrink-0 items-center justify-center rounded-xl bg-stone-900 px-4 text-xs font-bold text-white transition-colors hover:bg-stone-800 disabled:opacity-60"
               >
                 {isSavingPrice ? 'Saving...' : 'Save'}
               </button>
@@ -222,7 +229,7 @@ export function AdminProductRow({
                 type="button"
                 disabled={isSavingPrice}
                 onClick={cancelPriceEdit}
-                className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-600 hover:bg-stone-100 hover:text-stone-900"
+                className="focus-ring inline-flex h-11 shrink-0 items-center justify-center rounded-xl border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900"
               >
                 Cancel
               </button>
@@ -243,7 +250,7 @@ export function AdminProductRow({
                 type="button"
                 disabled={isDeleting}
                 onClick={() => setConfirmDelete(false)}
-                className="inline-flex min-h-11 items-center rounded-xl border border-stone-200 bg-white px-3.5 text-xs font-semibold text-stone-700 hover:bg-stone-100"
+                className="focus-ring inline-flex min-h-11 items-center rounded-xl border border-stone-200 bg-white px-3.5 text-xs font-semibold text-stone-700 transition-colors hover:bg-stone-100"
               >
                 Cancel
               </button>
@@ -254,7 +261,7 @@ export function AdminProductRow({
                 onClick={() => {
                   void onDelete(product);
                 }}
-                className="inline-flex min-h-11 items-center rounded-xl bg-rose-600 px-3.5 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-60"
+                className="focus-ring inline-flex min-h-11 items-center rounded-xl bg-rose-600 px-3.5 text-xs font-bold text-white transition-colors hover:bg-rose-700 disabled:opacity-60"
               >
                 {isDeleting ? 'Deleting...' : 'Confirm Delete'}
               </button>
@@ -268,13 +275,13 @@ export function AdminProductRow({
               onClick={startPriceEdit}
               disabled={isDeleting}
               aria-label={`Edit price for ${product.name}, currently ${formatNaira(product.price_ngn)}`}
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-200 bg-stone-50 px-3 text-left transition-colors hover:border-stone-300 hover:bg-stone-100"
+              className="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-200/95 bg-stone-50/90 px-3 text-left transition-colors hover:border-stone-300 hover:bg-stone-100"
             >
               <span className="font-price text-sm font-extrabold text-stone-950">
                 {formatNaira(product.price_ngn)}
               </span>
               <svg
-                className="h-3.5 w-3.5 text-stone-400"
+                className="h-3.5 w-3.5 text-stone-500"
                 viewBox="0 0 20 20"
                 fill="none"
                 stroke="currentColor"
@@ -288,13 +295,13 @@ export function AdminProductRow({
               </svg>
             </button>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2">
               <button
                 id={`admin-edit-product-${product.id}`}
                 type="button"
                 disabled={isDeleting}
                 onClick={() => onEdit(product)}
-                className="inline-flex min-h-11 items-center rounded-xl border border-stone-200 bg-white px-3.5 text-xs font-semibold text-stone-700 transition-colors hover:bg-stone-100 hover:text-stone-950"
+                className="focus-ring inline-flex min-h-11 items-center rounded-xl border border-stone-200 bg-white px-3.5 text-xs font-semibold text-stone-700 transition-colors hover:bg-stone-100 hover:text-stone-950"
               >
                 Edit
               </button>
@@ -305,7 +312,7 @@ export function AdminProductRow({
                 disabled={isDeleting}
                 onClick={() => setConfirmDelete(true)}
                 aria-label={`Delete ${product.name}`}
-                className="inline-flex min-h-11 items-center rounded-xl border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-500 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
+                className="focus-ring inline-flex min-h-11 items-center rounded-xl border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-600 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
               >
                 Delete
               </button>

@@ -200,20 +200,20 @@ export function CheckoutDrawer({
         aria-hidden="true"
       />
 
-      <div className="animate-sheet-up relative z-10 flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl">
-        <div className="flex items-center justify-center pt-2.5 sm:hidden" aria-hidden="true">
-          <span className="h-1 w-10 rounded-full bg-stone-200" />
+      <div className="surface-sheet animate-sheet-up relative z-10 flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl">
+        <div className="flex items-center justify-center pt-2.5 pb-1 sm:hidden" aria-hidden="true">
+          <span className="h-1 w-9 rounded-full bg-stone-300/90" />
         </div>
 
-        <header className="flex items-center justify-between gap-3 border-b border-stone-200/80 px-5 py-3.5">
+        <header className="flex items-center justify-between gap-3 border-b border-stone-200/85 px-5 py-3.5">
           <div>
             <h2
               id="checkout-drawer-title"
-              className="font-display text-lg font-extrabold tracking-tight text-stone-950"
+              className="font-display text-lg font-extrabold tracking-[-0.02em] text-stone-950"
             >
               Review Your Order
             </h2>
-            <p className="text-xs font-medium text-stone-500">
+            <p className="font-price text-xs font-medium text-stone-600">
               {vendor.name} · {totalItemCount} {totalItemCount === 1 ? 'item' : 'items'}
             </p>
           </div>
@@ -224,7 +224,7 @@ export function CheckoutDrawer({
             disabled={isSubmitting}
             onClick={onClose}
             aria-label="Close order drawer"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-stone-100 text-stone-700 transition-colors hover:bg-stone-200 hover:text-stone-950 disabled:cursor-not-allowed disabled:opacity-50"
+            className="focus-ring flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-stone-200/80 bg-stone-100/90 text-stone-700 transition-colors hover:bg-stone-200 hover:text-stone-950 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <svg
               className="h-5 w-5"
@@ -253,7 +253,7 @@ export function CheckoutDrawer({
 
             <div>
               <p className="font-display text-base font-bold text-stone-900">Your order is empty</p>
-              <p className="mt-1 text-sm text-stone-500">
+              <p className="mt-1 text-sm text-stone-600">
                 Add items from {vendor.name}&apos;s price sheet to build your WhatsApp order.
               </p>
             </div>
@@ -261,7 +261,7 @@ export function CheckoutDrawer({
               id="checkout-empty-continue"
               type="button"
               onClick={onClose}
-              className="inline-flex min-h-12 items-center justify-center rounded-xl bg-stone-900 px-6 text-sm font-semibold text-white hover:bg-stone-800"
+              className="focus-ring inline-flex min-h-12 items-center justify-center rounded-xl bg-stone-900 px-6 text-sm font-semibold text-white transition-colors hover:bg-stone-800"
             >
               Back to Products
             </button>
@@ -273,11 +273,11 @@ export function CheckoutDrawer({
             noValidate
             className="flex min-h-0 flex-1 flex-col"
           >
-            <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5">
+            <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 py-5">
               {/* Cart Items */}
               <section aria-label="Selected items">
-                <div className="mb-2.5 flex items-center justify-between gap-2">
-                  <h3 className="font-display text-xs font-bold tracking-wider text-stone-500 uppercase">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <h3 className="font-display text-xs font-bold tracking-[0.04em] text-stone-600 uppercase">
                     Items ({totalItemCount})
                   </h3>
                   <button
@@ -288,17 +288,17 @@ export function CheckoutDrawer({
                       onClearSubmitError();
                       onClearCart();
                     }}
-                    className="inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-semibold text-stone-500 transition-colors hover:bg-stone-100 hover:text-rose-700 disabled:opacity-50"
+                    className="focus-ring inline-flex min-h-11 items-center rounded-lg px-2.5 text-xs font-semibold text-stone-500 transition-colors hover:bg-stone-100 hover:text-rose-700 disabled:opacity-50"
                   >
                     Clear cart
                   </button>
                 </div>
 
-                <ul className="divide-y divide-stone-100 rounded-2xl border border-stone-200/90 bg-white">
+                <ul className="surface-card divide-y divide-stone-100 overflow-hidden">
                   {items.map(({ product, qty }) => (
-                    <li key={product.id} className="flex items-center justify-between gap-3 p-3">
+                    <li key={product.id} className="flex items-center justify-between gap-3 p-3.5">
                       <div className="min-w-0 flex-1">
-                        <p className="font-display truncate text-sm font-bold text-stone-900">
+                        <p className="font-display truncate text-sm font-bold tracking-[-0.01em] text-stone-900">
                           {product.name}
                         </p>
                         <p className="font-price mt-0.5 text-xs text-stone-500">
@@ -339,7 +339,7 @@ export function CheckoutDrawer({
 
               {/* Delivery Zone Selector */}
               <fieldset className="space-y-2.5" disabled={isSubmitting}>
-                <legend className="font-display text-xs font-bold tracking-wider text-stone-500 uppercase">
+                <legend className="font-display text-xs font-bold tracking-[0.04em] text-stone-600 uppercase">
                   Delivery / Pickup Zone
                 </legend>
 
@@ -352,9 +352,9 @@ export function CheckoutDrawer({
                       <label
                         key={`${zone.label}-${index}`}
                         htmlFor={zoneInputId}
-                        className={`flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 transition-all ${
+                        className={`flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 transition-colors ${
                           checked
-                            ? 'border-stone-900 bg-stone-50 ring-1 ring-stone-900'
+                            ? 'border-stone-900 bg-stone-50/90 shadow-[inset_0_0_0_1px_#1c1917]'
                             : 'border-stone-200 bg-white hover:border-stone-300'
                         }`}
                       >
@@ -373,7 +373,11 @@ export function CheckoutDrawer({
                           </span>
                         </span>
 
-                        <span className="font-price shrink-0 text-sm font-bold text-stone-900">
+                        <span
+                          className={`font-price shrink-0 text-sm font-bold ${
+                            zone.fee === 0 ? 'text-emerald-700' : 'text-stone-950'
+                          }`}
+                        >
                           {zone.fee === 0 ? 'Free' : formatNaira(zone.fee)}
                         </span>
                       </label>
@@ -394,7 +398,7 @@ export function CheckoutDrawer({
                 disabled={isSubmitting}
                 className="space-y-3.5"
               >
-                <legend className="font-display text-xs font-bold tracking-wider text-stone-500 uppercase">
+                <legend className="font-display text-xs font-bold tracking-[0.04em] text-stone-600 uppercase">
                   Your Details
                 </legend>
 
@@ -421,11 +425,7 @@ export function CheckoutDrawer({
                     }}
                     placeholder="e.g. Tunde Adebayo"
                     aria-invalid={Boolean(fieldErrors.customerName)}
-                    className={`h-11 w-full rounded-xl border bg-white px-3.5 text-base text-stone-900 transition-colors placeholder:text-stone-400 focus:outline-none disabled:bg-stone-50 sm:text-sm ${
-                      fieldErrors.customerName
-                        ? 'border-rose-500 focus:border-rose-600'
-                        : 'border-stone-200 focus:border-stone-500'
-                    }`}
+                    className="input-field h-11 w-full px-3.5 text-base text-stone-900 disabled:bg-stone-50 sm:text-sm"
                   />
                   {fieldErrors.customerName ? (
                     <p role="alert" className="mt-1 text-xs font-medium text-rose-600">
@@ -458,11 +458,7 @@ export function CheckoutDrawer({
                     }}
                     placeholder="e.g. 0803 123 4567"
                     aria-invalid={Boolean(fieldErrors.customerPhone)}
-                    className={`h-11 w-full rounded-xl border bg-white px-3.5 text-base text-stone-900 transition-colors placeholder:text-stone-400 focus:outline-none disabled:bg-stone-50 sm:text-sm ${
-                      fieldErrors.customerPhone
-                        ? 'border-rose-500 focus:border-rose-600'
-                        : 'border-stone-200 focus:border-stone-500'
-                    }`}
+                    className="input-field h-11 w-full px-3.5 text-base text-stone-900 disabled:bg-stone-50 sm:text-sm"
                   />
                   {fieldErrors.customerPhone ? (
                     <p role="alert" className="mt-1 text-xs font-medium text-rose-600">
@@ -472,8 +468,24 @@ export function CheckoutDrawer({
                 </div>
 
                 {pickupSelected ? (
-                  <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-3.5 py-2.5 text-xs font-medium text-emerald-900">
-                    Pickup selected ({activeZone.label}) — no delivery address required.
+                  <div className="flex items-start gap-2.5 rounded-xl border border-emerald-600/25 bg-emerald-50/85 px-3.5 py-2.5 text-xs leading-relaxed font-medium text-emerald-950">
+                    <svg
+                      className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700"
+                      viewBox="0 0 20 20"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M4.5 10.5 8 14l7.5-8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                    <span>
+                      Pickup selected ({activeZone.label}) — no delivery address required.
+                    </span>
                   </div>
                 ) : (
                   <div>
@@ -485,7 +497,7 @@ export function CheckoutDrawer({
                         Delivery Address <span className="text-rose-600">*</span>
                       </label>
                       {buyerProfile.deliveryAddress.length > 200 ? (
-                        <span className="font-price text-[11px] text-stone-400">
+                        <span className="font-price text-[11px] text-stone-500">
                           {buyerProfile.deliveryAddress.trim().length}/{MAX_CHECKOUT_ADDRESS_LENGTH}
                         </span>
                       ) : null}
@@ -506,11 +518,7 @@ export function CheckoutDrawer({
                       }}
                       placeholder="House/flat number, street name, estate or nearest landmark"
                       aria-invalid={Boolean(fieldErrors.deliveryAddress)}
-                      className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-base text-stone-900 transition-colors placeholder:text-stone-400 focus:outline-none disabled:bg-stone-50 sm:text-sm ${
-                        fieldErrors.deliveryAddress
-                          ? 'border-rose-500 focus:border-rose-600'
-                          : 'border-stone-200 focus:border-stone-500'
-                      }`}
+                      className="input-field w-full px-3.5 py-2.5 text-base text-stone-900 disabled:bg-stone-50 sm:text-sm"
                     />
                     {fieldErrors.deliveryAddress ? (
                       <p role="alert" className="mt-1 text-xs font-medium text-rose-600">
@@ -526,10 +534,10 @@ export function CheckoutDrawer({
                       htmlFor="checkout-order-notes"
                       className="text-xs font-semibold text-stone-700"
                     >
-                      Order Notes <span className="font-normal text-stone-400">(optional)</span>
+                      Order Notes <span className="font-normal text-stone-500">(optional)</span>
                     </label>
                     {orderNotes.length > 300 ? (
-                      <span className="font-price text-[11px] text-stone-400">
+                      <span className="font-price text-[11px] text-stone-500">
                         {orderNotes.trim().length}/{MAX_CHECKOUT_NOTES_LENGTH}
                       </span>
                     ) : null}
@@ -545,11 +553,7 @@ export function CheckoutDrawer({
                     }}
                     placeholder={vendor.order_notes_placeholder}
                     aria-invalid={Boolean(fieldErrors.orderNotes)}
-                    className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-base text-stone-900 transition-colors placeholder:text-stone-400 focus:outline-none disabled:bg-stone-50 sm:text-sm ${
-                      fieldErrors.orderNotes
-                        ? 'border-rose-500 focus:border-rose-600'
-                        : 'border-stone-200 focus:border-stone-500'
-                    }`}
+                    className="input-field w-full px-3.5 py-2.5 text-base text-stone-900 disabled:bg-stone-50 sm:text-sm"
                   />
                   {fieldErrors.orderNotes ? (
                     <p role="alert" className="mt-1 text-xs font-medium text-rose-600">
@@ -562,7 +566,7 @@ export function CheckoutDrawer({
               {/* Price Breakdown */}
               <section
                 aria-label="Order totals"
-                className="space-y-2 rounded-2xl border border-stone-200/90 bg-stone-50 p-4 text-sm"
+                className="space-y-2 rounded-2xl border border-stone-200/95 bg-stone-50/90 p-4 text-sm"
               >
                 <div className="flex items-center justify-between text-stone-600">
                   <span>Subtotal</span>
@@ -572,7 +576,11 @@ export function CheckoutDrawer({
                 </div>
                 <div className="flex items-center justify-between text-stone-600">
                   <span className="min-w-0 truncate pr-3">Delivery ({activeZone.label})</span>
-                  <span className="font-price shrink-0 font-semibold text-stone-900">
+                  <span
+                    className={`font-price shrink-0 font-semibold ${
+                      deliveryFee === 0 ? 'text-emerald-700' : 'text-stone-900'
+                    }`}
+                  >
                     {deliveryFee === 0 ? 'Free' : formatNaira(deliveryFee)}
                   </span>
                 </div>
@@ -585,15 +593,15 @@ export function CheckoutDrawer({
               {vendor.bank_details.trim() ? (
                 <section
                   aria-label="Vendor payment details"
-                  className="rounded-2xl border border-stone-200/80 bg-white p-4"
+                  className="surface-card p-4"
                 >
-                  <p className="text-[11px] font-bold tracking-wider text-stone-500 uppercase">
+                  <p className="font-display text-[11px] font-bold tracking-[0.04em] text-stone-600 uppercase">
                     Bank Transfer Details
                   </p>
-                  <p className="mt-1 text-sm font-medium whitespace-pre-line text-stone-800">
+                  <p className="mt-1.5 text-sm font-semibold whitespace-pre-line text-stone-900">
                     {vendor.bank_details}
                   </p>
-                  <p className="mt-1 text-xs text-stone-500">
+                  <p className="mt-1.5 text-xs text-stone-500">
                     Transfer only after confirming your order on WhatsApp.
                   </p>
                 </section>
@@ -610,13 +618,13 @@ export function CheckoutDrawer({
               ) : null}
             </div>
 
-            <footer className="border-t border-stone-200/80 bg-white px-5 pt-3 pb-[max(0.85rem,env(safe-area-inset-bottom))]">
+            <footer className="border-t border-stone-200/85 bg-white px-5 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
               <button
                 id="checkout-submit-whatsapp"
                 type="submit"
                 disabled={isSubmitting}
                 style={{ backgroundColor: safeAccent, color: accentText }}
-                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold shadow-xs transition-all hover:opacity-95 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-70"
+                className="focus-ring inline-flex min-h-12 w-full items-center justify-center gap-1.5 rounded-xl px-4 text-[13.5px] font-bold whitespace-nowrap shadow-xs ring-1 ring-inset ring-black/8 transition-opacity hover:opacity-95 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-70 sm:gap-2 sm:px-5 sm:text-sm"
               >
                 {isSubmitting ? (
                   <>
@@ -628,6 +636,19 @@ export function CheckoutDrawer({
                   </>
                 ) : (
                   <>
+                    <svg
+                      className="h-4 w-4 shrink-0"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M20 11.5A8.5 8.5 0 0 1 7.6 19.05L4 20l1.05-3.45A8.5 8.5 0 1 1 20 11.5Z"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
                     <span>Send Order on WhatsApp</span>
                     <span className="font-price opacity-90">· {formatNaira(grandTotal)}</span>
                   </>

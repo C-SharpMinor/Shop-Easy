@@ -189,8 +189,8 @@ function AdminLoginView({ slug }: AdminLoginViewProps) {
   if (bootState.status === 'checking') {
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-5 py-12">
-        <div className="space-y-4 rounded-3xl border border-stone-200 bg-white p-6 shadow-xs">
-          <div className="mx-auto h-12 w-12 animate-pulse rounded-2xl bg-stone-200" />
+        <div className="surface-card-elevated space-y-4 rounded-3xl p-6">
+          <div className="mx-auto h-14 w-14 animate-pulse rounded-2xl bg-stone-200" />
           <div className="mx-auto h-5 w-40 animate-pulse rounded bg-stone-200" />
           <div className="mx-auto h-3.5 w-52 animate-pulse rounded bg-stone-100" />
           <div className="grid grid-cols-6 gap-2 pt-3">
@@ -207,8 +207,8 @@ function AdminLoginView({ slug }: AdminLoginViewProps) {
   if (bootState.status === 'not_found' || !slug) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-5 py-12">
-        <div className="rounded-3xl border border-stone-200 bg-white p-6 text-center shadow-xs">
-          <p className="text-xs font-semibold tracking-widest text-stone-400 uppercase">404</p>
+        <div className="surface-card-elevated rounded-3xl p-6 text-center">
+          <p className="text-xs font-semibold tracking-widest text-stone-500 uppercase">404</p>
           <h1 className="font-display mt-2 text-2xl font-extrabold tracking-tight text-stone-950">
             Store not found
           </h1>
@@ -223,7 +223,7 @@ function AdminLoginView({ slug }: AdminLoginViewProps) {
             <Link
               id="admin-login-not-found-home"
               to="/"
-              className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-stone-900 px-4 text-sm font-semibold text-white hover:bg-stone-800"
+              className="focus-ring inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-stone-900 px-4 text-sm font-semibold text-white transition-colors hover:bg-stone-800"
             >
               Back to ShopEasy Home
             </Link>
@@ -242,10 +242,10 @@ function AdminLoginView({ slug }: AdminLoginViewProps) {
 
   return (
     <div className="flex min-h-dvh flex-col bg-stone-50 text-stone-900">
-      <div className="h-1 w-full" style={{ backgroundColor: accentColor }} aria-hidden="true" />
+      <div className="h-[3px] w-full" style={{ backgroundColor: accentColor }} aria-hidden="true" />
 
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-8">
-        <section className="rounded-3xl border border-stone-200/90 bg-white p-6 shadow-[0_2px_8px_rgba(0,0,0,0.04)]">
+        <section className="surface-card-elevated rounded-3xl p-6">
           <div className="flex flex-col items-center text-center">
             {showLogo && vendor?.logo_url ? (
               <img
@@ -253,11 +253,11 @@ function AdminLoginView({ slug }: AdminLoginViewProps) {
                 alt={`${storeName} logo`}
                 referrerPolicy="no-referrer"
                 onError={() => setFailedLogoUrl(vendor.logo_url)}
-                className="h-14 w-14 rounded-2xl border border-stone-200 object-cover"
+                className="h-14 w-14 rounded-2xl border border-stone-200/90 bg-stone-50 object-cover"
               />
             ) : (
               <span
-                className="font-display flex h-14 w-14 items-center justify-center rounded-2xl text-base font-extrabold tracking-tight shadow-xs"
+                className="font-display flex h-14 w-14 items-center justify-center rounded-2xl text-base font-extrabold tracking-tight shadow-xs ring-1 ring-inset ring-black/8"
                 style={{ backgroundColor: accentColor, color: accentText }}
                 aria-hidden="true"
               >
@@ -265,13 +265,13 @@ function AdminLoginView({ slug }: AdminLoginViewProps) {
               </span>
             )}
 
-            <p className="mt-3 text-xs font-semibold tracking-wider text-stone-500 uppercase">
+            <p className="mt-3 text-xs font-semibold tracking-[0.06em] text-stone-500 uppercase">
               Vendor Admin Portal
             </p>
-            <h1 className="font-display mt-1 text-2xl font-extrabold tracking-tight text-stone-950">
+            <h1 className="font-display mt-1 text-2xl font-extrabold tracking-[-0.025em] text-stone-950">
               {storeName}
             </h1>
-            <p className="mt-1 text-sm text-stone-500">
+            <p className="mt-1 text-sm leading-relaxed text-stone-600">
               Enter your 6-digit store PIN to manage orders and live prices.
             </p>
           </div>
@@ -304,7 +304,7 @@ function AdminLoginView({ slug }: AdminLoginViewProps) {
                   6-Digit PIN
                 </label>
 
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-2">
                   {pin.length > 0 ? (
                     <button
                       id="admin-pin-clear-button"
@@ -315,7 +315,7 @@ function AdminLoginView({ slug }: AdminLoginViewProps) {
                         if (!isLockedOut) setErrorMessage(null);
                         inputRef.current?.focus();
                       }}
-                      className="inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-semibold text-stone-500 hover:bg-stone-100 hover:text-stone-800 disabled:opacity-50"
+                      className="focus-ring inline-flex min-h-11 items-center rounded-lg px-2.5 text-xs font-semibold text-stone-500 transition-colors hover:bg-stone-100 hover:text-stone-800 disabled:opacity-50"
                     >
                       Clear
                     </button>
@@ -326,7 +326,7 @@ function AdminLoginView({ slug }: AdminLoginViewProps) {
                     type="button"
                     onClick={() => setShowPin((current) => !current)}
                     aria-pressed={showPin}
-                    className="inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-semibold text-stone-600 hover:bg-stone-100 hover:text-stone-950"
+                    className="focus-ring inline-flex min-h-11 items-center rounded-lg px-2.5 text-xs font-semibold text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-950"
                   >
                     {showPin ? 'Hide PIN' : 'Show PIN'}
                   </button>
@@ -353,7 +353,7 @@ function AdminLoginView({ slug }: AdminLoginViewProps) {
                   onBlur={() => setIsInputFocused(false)}
                   aria-label="6-digit store admin PIN"
                   aria-invalid={Boolean(errorMessage)}
-                  className="absolute inset-0 h-full w-full cursor-text opacity-0 text-base"
+                  className="absolute inset-0 h-full w-full cursor-text text-base opacity-0"
                 />
 
                 <div className="grid grid-cols-6 gap-2" aria-hidden="true">
@@ -365,11 +365,11 @@ function AdminLoginView({ slug }: AdminLoginViewProps) {
                     return (
                       <div
                         key={slotIndex}
-                        className={`font-price flex h-14 items-center justify-center rounded-xl border text-xl font-extrabold transition-all ${
+                        className={`font-price flex h-14 items-center justify-center rounded-xl border text-xl font-extrabold shadow-[0_1px_2px_rgb(12_10_9/0.025)] transition-colors ${
                           errorMessage
-                            ? 'border-rose-400 bg-rose-50/40 text-rose-900'
+                            ? 'border-rose-500 bg-rose-50/50 text-rose-900'
                             : isCurrent
-                              ? 'border-stone-900 bg-white ring-2 ring-stone-900/15 text-stone-950'
+                              ? 'border-stone-900 bg-white text-stone-950 ring-3 ring-stone-900/12'
                               : isFilled
                                 ? 'border-stone-400 bg-stone-50 text-stone-950'
                                 : 'border-stone-200 bg-white text-stone-400'
@@ -406,7 +406,7 @@ function AdminLoginView({ slug }: AdminLoginViewProps) {
               type="submit"
               disabled={isSubmitting || isLockedOut || pin.length !== 6}
               style={{ backgroundColor: accentColor, color: accentText }}
-              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold shadow-xs transition-all hover:opacity-95 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+              className="focus-ring inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold shadow-xs ring-1 ring-inset ring-black/8 transition-opacity hover:opacity-95 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isSubmitting ? (
                 <>
@@ -430,7 +430,7 @@ function AdminLoginView({ slug }: AdminLoginViewProps) {
             <Link
               id="admin-login-back-storefront"
               to={`/${encodeURIComponent(slug)}`}
-              className="inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-xs font-semibold text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-950"
+              className="focus-ring inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-xs font-semibold text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-950"
             >
               ← Back to {storeName} Storefront
             </Link>

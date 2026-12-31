@@ -126,8 +126,8 @@ function AdminLayoutView({ slug }: AdminLayoutViewProps) {
   if (sessionState.status === 'loading') {
     return (
       <div className="min-h-dvh bg-stone-50" aria-busy="true" aria-label="Verifying admin session">
-        <div className="border-b border-stone-200/80 bg-white">
-          <div className="h-1 w-full bg-stone-200" />
+        <div className="border-b border-stone-200/85 bg-white">
+          <div className="h-[3px] w-full bg-stone-200" />
           <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3">
             <div className="flex items-center gap-2.5">
               <div className="h-9 w-9 animate-pulse rounded-xl bg-stone-200" />
@@ -150,8 +150,8 @@ function AdminLayoutView({ slug }: AdminLayoutViewProps) {
   if (sessionState.status === 'not_found' || !slug) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-5 py-12">
-        <div className="rounded-3xl border border-stone-200 bg-white p-6 text-center shadow-xs">
-          <p className="text-xs font-semibold tracking-widest text-stone-400 uppercase">404</p>
+        <div className="surface-card-elevated rounded-3xl p-6 text-center">
+          <p className="text-xs font-semibold tracking-widest text-stone-500 uppercase">404</p>
           <h1 className="font-display mt-2 text-2xl font-extrabold tracking-tight text-stone-950">
             Store not found
           </h1>
@@ -165,7 +165,7 @@ function AdminLayoutView({ slug }: AdminLayoutViewProps) {
           <div className="mt-6">
             <Link
               to="/"
-              className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-stone-900 px-4 text-sm font-semibold text-white hover:bg-stone-800"
+              className="focus-ring inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-stone-900 px-4 text-sm font-semibold text-white transition-colors hover:bg-stone-800"
             >
               Back to ShopEasy Home
             </Link>
@@ -178,7 +178,7 @@ function AdminLayoutView({ slug }: AdminLayoutViewProps) {
   if (sessionState.status === 'error') {
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-5 py-12">
-        <div className="rounded-3xl border border-stone-200 bg-white p-6 text-center shadow-xs">
+        <div className="surface-card-elevated rounded-3xl p-6 text-center">
           <p className="text-xs font-semibold tracking-widest text-amber-700 uppercase">
             Connection issue
           </p>
@@ -191,13 +191,13 @@ function AdminLayoutView({ slug }: AdminLayoutViewProps) {
               id="admin-session-retry-button"
               type="button"
               onClick={handleRetry}
-              className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-stone-900 px-4 text-sm font-semibold text-white hover:bg-stone-800"
+              className="focus-ring inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-stone-900 px-4 text-sm font-semibold text-white transition-colors hover:bg-stone-800"
             >
               Try Again
             </button>
             <Link
               to={`/${encodeURIComponent(slug)}/admin/login`}
-              className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-stone-200 bg-white px-4 text-sm font-semibold text-stone-700 hover:bg-stone-50"
+              className="focus-ring inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-stone-200 bg-white px-4 text-sm font-semibold text-stone-700 transition-colors hover:bg-stone-50"
             >
               Go to PIN Login
             </Link>
@@ -277,10 +277,10 @@ function AdminLayoutView({ slug }: AdminLayoutViewProps) {
 
   return (
     <div className="flex min-h-dvh flex-col bg-stone-50 text-stone-900">
-      <header className="sticky top-0 z-20 border-b border-stone-200/80 bg-white/95 backdrop-blur-md">
-        <div className="h-1 w-full" style={{ backgroundColor: accentColor }} aria-hidden="true" />
+      <header className="sticky top-0 z-20 border-b border-stone-200/85 bg-white/95 backdrop-blur-md">
+        <div className="h-[3px] w-full" style={{ backgroundColor: accentColor }} aria-hidden="true" />
 
-        <div className="mx-auto flex max-w-2xl items-center justify-between gap-2 px-4 py-2.5">
+        <div className="mx-auto flex max-w-2xl items-center justify-between gap-2.5 px-4 py-2.5">
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
             {showLogo && vendor.logo_url ? (
               <img
@@ -288,11 +288,11 @@ function AdminLayoutView({ slug }: AdminLayoutViewProps) {
                 alt={`${vendor.name} logo`}
                 referrerPolicy="no-referrer"
                 onError={() => setFailedLogoUrl(vendor.logo_url)}
-                className="h-9 w-9 shrink-0 rounded-xl border border-stone-200 object-cover"
+                className="h-9 w-9 shrink-0 rounded-xl border border-stone-200/90 bg-stone-50 object-cover"
               />
             ) : (
               <span
-                className="font-display flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold tracking-tight"
+                className="font-display flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold tracking-tight shadow-2xs ring-1 ring-inset ring-black/8"
                 style={{ backgroundColor: accentColor, color: accentText }}
                 aria-hidden="true"
               >
@@ -301,18 +301,18 @@ function AdminLayoutView({ slug }: AdminLayoutViewProps) {
             )}
 
             <div className="min-w-0 flex-1">
-              <p className="font-display truncate text-sm leading-tight font-extrabold tracking-tight text-stone-950">
+              <p className="font-display truncate text-sm leading-tight font-extrabold tracking-[-0.015em] text-stone-950">
                 {vendor.name}
               </p>
               <p className="text-[11px] font-medium text-stone-500">Admin Portal</p>
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-2">
             <Link
               id="admin-header-view-store"
               to={`/${encodedSlug}`}
-              className="inline-flex min-h-11 items-center rounded-xl border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-700 transition-colors hover:bg-stone-100 hover:text-stone-950"
+              className="focus-ring inline-flex min-h-11 items-center rounded-xl border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-700 transition-colors hover:border-stone-300 hover:bg-stone-100 hover:text-stone-950"
             >
               Store
             </Link>
@@ -322,7 +322,7 @@ function AdminLayoutView({ slug }: AdminLayoutViewProps) {
               type="button"
               disabled={isLoggingOut}
               onClick={handleLogout}
-              className="inline-flex min-h-11 items-center rounded-xl border border-stone-200 bg-stone-50 px-3 text-xs font-semibold text-stone-700 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-800 disabled:opacity-50"
+              className="focus-ring inline-flex min-h-11 items-center rounded-xl border border-stone-200 bg-stone-50 px-3 text-xs font-semibold text-stone-700 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-800 disabled:opacity-50"
             >
               {isLoggingOut ? 'Signing out...' : 'Log out'}
             </button>
@@ -338,19 +338,19 @@ function AdminLayoutView({ slug }: AdminLayoutViewProps) {
             className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs leading-relaxed font-medium text-rose-900"
           >
             <span className="min-w-0 flex-1">{logoutError}</span>
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-2">
               <button
                 type="button"
                 disabled={isLoggingOut}
                 onClick={handleLogout}
-                className="inline-flex min-h-11 items-center rounded-xl bg-rose-700 px-3 text-xs font-bold text-white hover:bg-rose-800 disabled:opacity-50"
+                className="focus-ring inline-flex min-h-11 items-center rounded-xl bg-rose-700 px-3 text-xs font-bold text-white transition-colors hover:bg-rose-800 disabled:opacity-50"
               >
                 Retry
               </button>
               <button
                 type="button"
                 onClick={() => setLogoutError(null)}
-                className="inline-flex min-h-11 items-center rounded-xl px-2 text-xs font-semibold text-rose-800 hover:bg-rose-100"
+                className="focus-ring inline-flex min-h-11 items-center rounded-xl px-2.5 text-xs font-semibold text-rose-800 transition-colors hover:bg-rose-100"
               >
                 Dismiss
               </button>
@@ -363,7 +363,7 @@ function AdminLayoutView({ slug }: AdminLayoutViewProps) {
 
       <nav
         aria-label="Vendor admin navigation"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200/90 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(0,0,0,0.05)] backdrop-blur-md"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200/90 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-(--shadow-bar) backdrop-blur-md"
       >
         <div className="mx-auto grid max-w-2xl grid-cols-3">
           {navItems.map((item) => (
@@ -372,7 +372,7 @@ function AdminLayoutView({ slug }: AdminLayoutViewProps) {
               id={item.id}
               to={item.to}
               className={({ isActive }) =>
-                `relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
+                `focus-ring relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
                   isActive ? 'text-stone-950' : 'text-stone-500 hover:text-stone-800'
                 }`
               }
@@ -381,7 +381,7 @@ function AdminLayoutView({ slug }: AdminLayoutViewProps) {
                 <>
                   {isActive ? (
                     <span
-                      className="absolute top-0 inset-x-5 h-0.5 rounded-b-full"
+                      className="absolute inset-x-6 top-0 h-[2.5px] rounded-b-full"
                       style={{ backgroundColor: accentColor }}
                       aria-hidden="true"
                     />
