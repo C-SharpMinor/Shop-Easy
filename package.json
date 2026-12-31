@@ -1,0 +1,12 @@
+{
+  "name": "shop-easy",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "npm --prefix server run typecheck && npm --prefix client run typecheck",
+    "seed": "npm --prefix server run seed",
+    "seed:vendor": "npm --prefix server run seed:vendor",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev"
+  }
+}

@@ -1,11 +1,55 @@
-import './App.css'
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { AdminLayout } from './pages/admin/AdminLayout';
+import { AdminLoginPage } from './pages/admin/AdminLoginPage';
+import { AdminOrdersPage } from './pages/admin/AdminOrdersPage';
+import { AdminProductsPage } from './pages/admin/AdminProductsPage';
+import { AdminSettingsPage } from './pages/admin/AdminSettingsPage';
+import { LandingPage } from './pages/LandingPage';
+import { OrderSentPage } from './pages/OrderSentPage';
+import { StorefrontPage } from './pages/StorefrontPage';
 
-function App() {
-
+function NotFoundPage() {
   return (
-    <div>
-    </div>
-  )
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-5 py-12 text-center">
+      <h1 className="font-display text-2xl font-bold tracking-tight text-stone-950">
+        Page not found
+      </h1>
+      <p className="mt-2 text-sm text-stone-600">
+        Check the storefront link or return to ShopEasy home.
+      </p>
+      <div className="mt-6">
+        <Link
+          to="/"
+          className="inline-flex min-h-11 items-center justify-center rounded-xl bg-stone-900 px-5 text-sm font-semibold text-white hover:bg-stone-800"
+        >
+          Go Home
+        </Link>
+      </div>
+    </main>
+  );
 }
 
-export default App
+export function App() {
+  return (
+    <ErrorBoundary>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/:slug" element={<StorefrontPage />} />
+          <Route path="/:slug/order-sent" element={<OrderSentPage />} />
+          <Route path="/:slug/admin/login" element={<AdminLoginPage />} />
+          <Route path="/:slug/admin" element={<AdminLayout />}>
+            <Route index element={<Navigate to="orders" replace />} />
+            <Route path="orders" element={<AdminOrdersPage />} />
+            <Route path="products" element={<AdminProductsPage />} />
+            <Route path="settings" element={<AdminSettingsPage />} />
+          </Route>
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </BrowserRouter>
+    </ErrorBoundary>
+  );
+}
+
+export default App;

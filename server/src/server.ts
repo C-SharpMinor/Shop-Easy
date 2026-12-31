@@ -1,25 +1,76 @@
-import express from 'express'
-import dotenv from 'dotenv'
-import cors from 'cors'
-import { supabase } from './config/supabase.js' 
+import cookieParser from 'cookie-parser';
+import cors from 'cors';
+import express from 'express';
+import { env } from './config/env.js';
+import { supabase } from './config/supabase.js';
+import { createCsrfProtectionMiddleware } from './middleware/csrfProtection.js';
+import { errorHandler, HttpError } from './middleware/errorHandler.js';
+import {
+  createSecurityHeadersMiddleware,
+  noStoreAdminHeaders,
+} from './middleware/securityHeaders.js';
+import { adminAuthRoutes } from './routes/adminAuthRoutes.js';
+import { adminOrderRoutes } from './routes/adminOrderRoutes.js';
+import { adminProductRoutes } from './routes/adminProductRoutes.js';
+import { adminSettingsRoutes } from './routes/adminSettingsRoutes.js';
+import { publicStoreRoutes } from './routes/publicStoreRoutes.js';
 
-dotenv.config()
+export const app = express();
 
-const app = express()
+app.disable('x-powered-by');
+app.set('trust proxy', env.trustProxy);
 
-app.use(express.json())
-app.use(cors())
+app.use(createSecurityHeadersMiddleware(env.NODE_ENV === 'production'));
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      const normalizedOrigin = origin?.trim().replace(/\/+$/, '');
+      if (!normalizedOrigin || env.allowedOrigins.includes(normalizedOrigin)) {
+        callback(null, true);
+        return;
+      }
+      callback(new HttpError(403, 'Origin is not allowed by CORS.', undefined, 'CORS_BLOCKED'));
+    },
+    credentials: true,
+    allowedHeaders: ['Content-Type', 'X-Requested-With'],
+  }),
+);
+app.use(express.json({ limit: '1mb' }));
+app.use(cookieParser());
 
 app.get('/api/health', async (_req, res) => {
-  const { error } = await supabase.from('vendors').select('id').limit(1);
+  try {
+    const { error } = await supabase.from('vendors').select('id').limit(1);
 
-  if (error) {
-    return res.status(500).json({ ok: false, error: error.message });
+    if (error) {
+      console.error('[health] Supabase connectivity check failed:', error);
+      res.status(503).json({ ok: false, error: 'Database unavailable' });
+      return;
+    }
+
+    res.json({ ok: true, message: 'ShopEasy API & Supabase connected' });
+  } catch (err) {
+    console.error('[health] Unexpected health check failure:', err);
+    res.status(503).json({ ok: false, error: 'Database unavailable' });
   }
-
-  return res.json({ ok: true, message: 'Supabase connected!' });
 });
 
-app.listen(process.env.PORT || 5000, () => {
-  console.log(`Server running on port ${process.env.PORT || 5000}`);
+app.use('/api/stores', createCsrfProtectionMiddleware(env.allowedOrigins));
+app.use('/api/stores/:slug/admin', noStoreAdminHeaders);
+
+app.use('/api/stores', publicStoreRoutes);
+app.use('/api/stores', adminAuthRoutes);
+app.use('/api/stores', adminProductRoutes);
+app.use('/api/stores', adminOrderRoutes);
+app.use('/api/stores', adminSettingsRoutes);
+
+app.use('/api', (_req, res) => {
+  res.status(404).json({ error: 'API route not found', code: 'NOT_FOUND' });
+});
+
+app.use(errorHandler);
+
+app.listen(env.PORT, () => {
+  console.log(`ShopEasy server listening on port ${env.PORT}`);
 });

@@ -1,0 +1,21 @@
+# Dependencies & build output
+node_modules/
+dist/
+dist-ssr/
+
+# Environment secrets (keep *.env.example tracked)
+.env
+.env.*
+!.env.example
+
+# Real vendor prospect seeds containing plaintext PINs & bank details
+server/seeds/prospects/
+server/seeds/daily-batch/
+server/seeds/private/
+server/seeds/*.local.json
+
+# Logs & OS artifacts
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db

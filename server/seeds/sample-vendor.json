@@ -1,0 +1,60 @@
+{
+  "slug": "coles-bakeshop",
+  "name": "Cole's Bakeshop Lagos",
+  "whatsapp_number": "0810 170 0833",
+  "admin_pin": "246810",
+  "accent_color": "#9a3412",
+  "logo_url": null,
+  "delivery_zones": [
+    { "label": "Pickup (Lekki Phase 1)", "fee": 0 },
+    { "label": "Lekki / Ikoyi / VI", "fee": 3500 },
+    { "label": "Yaba / Surulere / Ikeja", "fee": 4500 },
+    { "label": "Ajah / Chevron / Sangotedo", "fee": 5000 }
+  ],
+  "bank_details": "Access Bank · 0098765432 · Cole's Bakeshop Ventures",
+  "order_notes_placeholder": "Cake inscription, preferred delivery date/time, or flavor note",
+  "products": [
+    {
+      "name": "8-Inch Red Velvet Celebration Cake",
+      "category": "Cakes",
+      "price_ngn": 42000,
+      "image_url": "https://images.unsplash.com/photo-1586788680434-30d324b2d46f?auto=format&fit=crop&w=600&q=80",
+      "in_stock": true
+    },
+    {
+      "name": "8-Inch Rich Chocolate Fudge Cake",
+      "category": "Cakes",
+      "price_ngn": 45000,
+      "image_url": "https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=600&q=80",
+      "in_stock": true
+    },
+    {
+      "name": "Box of 6 Assorted Gourmet Cupcakes",
+      "category": "Cupcakes",
+      "price_ngn": 14500,
+      "image_url": "https://images.unsplash.com/photo-1576618148400-f54bed99fcfd?auto=format&fit=crop&w=600&q=80",
+      "in_stock": true
+    },
+    {
+      "name": "Box of 12 Assorted Gourmet Cupcakes",
+      "category": "Cupcakes",
+      "price_ngn": 27000,
+      "image_url": "https://images.unsplash.com/photo-1614707267537-b85aaf00c4b7?auto=format&fit=crop&w=600&q=80",
+      "in_stock": true
+    },
+    {
+      "name": "Signature Banana & Walnut Loaf",
+      "category": "Loaves & Pastries",
+      "price_ngn": 11000,
+      "image_url": "https://images.unsplash.com/photo-1603532648955-039310d9ed75?auto=format&fit=crop&w=600&q=80",
+      "in_stock": true
+    },
+    {
+      "name": "6-Pack Cinnamon Rolls with Cream Glaze",
+      "category": "Loaves & Pastries",
+      "price_ngn": 16000,
+      "image_url": "https://images.unsplash.com/photo-1509365465985-25d11c17e812?auto=format&fit=crop&w=600&q=80",
+      "in_stock": false
+    }
+  ]
+}
