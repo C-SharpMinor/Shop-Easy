@@ -1,6 +1,6 @@
 import { formatNaira } from '@shared/formatNaira';
 import type { CreateOrderRequest, Product, StoreResponse } from '@shared/types';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { CheckoutDrawer, type ResolvedCartItem } from '../components/storefront/CheckoutDrawer';
 import { ProductCard } from '../components/storefront/ProductCard';
@@ -60,6 +60,7 @@ function StorefrontView({ slug }: StorefrontViewProps) {
   const [buyerProfile, setBuyerProfile] = useState<StoredBuyerProfile>(() => loadBuyerProfile());
   const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
   const [submitOrderError, setSubmitOrderError] = useState<string | null>(null);
+  const isSubmittingOrderRef = useRef(false);
 
   useEffect(() => {
     if (!slug) {
@@ -87,7 +88,7 @@ function StorefrontView({ slug }: StorefrontViewProps) {
           ) {
             return currentZone;
           }
-          return store.vendor.delivery_zones[0]?.label ?? '';
+          return '';
         });
       })
       .catch((error: unknown) => {
@@ -275,11 +276,12 @@ function StorefrontView({ slug }: StorefrontViewProps) {
 
   const handleSubmitOrder = useCallback(
     async (payload: CreateOrderRequest) => {
-      if (loadState.status !== 'ready') {
+      if (loadState.status !== 'ready' || isSubmittingOrderRef.current) {
         return;
       }
 
-      const { vendor } = loadState.store;
+      isSubmittingOrderRef.current = true;
+      const { vendor, products: previousProducts } = loadState.store;
       setIsSubmittingOrder(true);
       setSubmitOrderError(null);
 
@@ -306,42 +308,61 @@ function StorefrontView({ slug }: StorefrontViewProps) {
           state: confirmation,
         });
       } catch (error: unknown) {
-        const message =
+        const baseMessage =
           error instanceof Error
             ? error.message
             : 'Could not place your order right now. Please try again.';
-        setSubmitOrderError(message);
 
         if (error instanceof ApiError && error.status === 409) {
-          fetchStore(vendor.slug)
-            .then((freshStore) => {
-              setLoadState({ status: 'ready', store: freshStore });
-              const savedCart = loadSlugCart(vendor.slug);
-              const { validItems, removedCount } = reconcileCartWithProducts(
-                savedCart,
-                freshStore.products,
-              );
-              if (removedCount > 0) {
-                saveSlugCart(vendor.slug, validItems);
-                setRemovedNoticeCount(removedCount);
-              }
-              setStoredCart(validItems);
+          try {
+            const freshStore = await fetchStore(vendor.slug);
+            const prevById = new Map(previousProducts.map((item) => [item.id, item]));
+            const freshById = new Map(freshStore.products.map((item) => [item.id, item]));
+            const savedCart = loadSlugCart(vendor.slug);
 
-              setSelectedZoneLabel((currentZone) => {
-                if (
-                  currentZone &&
-                  freshStore.vendor.delivery_zones.some((zone) => zone.label === currentZone)
-                ) {
-                  return currentZone;
-                }
-                return freshStore.vendor.delivery_zones[0]?.label ?? '';
-              });
-            })
-            .catch(() => {
-              // Keep displaying the 409 conflict alert even if background refresh fails
+            const conflictChanges: string[] = [];
+            for (const cartEntry of savedCart) {
+              const prevItem = prevById.get(cartEntry.productId);
+              const freshItem = freshById.get(cartEntry.productId);
+              if (!freshItem || !freshItem.in_stock) {
+                conflictChanges.push(
+                  `${freshItem?.name ?? prevItem?.name ?? 'An item'} is now out of stock and was removed`,
+                );
+              } else if (prevItem && freshItem.price_ngn !== prevItem.price_ngn) {
+                conflictChanges.push(
+                  `${freshItem.name} updated from ${formatNaira(prevItem.price_ngn)} to ${formatNaira(freshItem.price_ngn)}`,
+                );
+              }
+            }
+
+            const { validItems } = reconcileCartWithProducts(savedCart, freshStore.products);
+            saveSlugCart(vendor.slug, validItems);
+            setStoredCart(validItems);
+            setLoadState({ status: 'ready', store: freshStore });
+
+            setSelectedZoneLabel((currentZone) => {
+              if (
+                currentZone &&
+                freshStore.vendor.delivery_zones.some((zone) => zone.label === currentZone)
+              ) {
+                return currentZone;
+              }
+              return '';
             });
+
+            const detailSuffix =
+              conflictChanges.length > 0
+                ? ` (${conflictChanges.join('; ')}). Review your updated order below.`
+                : ' Your order has been refreshed with the latest prices and stock.';
+            setSubmitOrderError(`${baseMessage}${detailSuffix}`);
+          } catch {
+            setSubmitOrderError(baseMessage);
+          }
+        } else {
+          setSubmitOrderError(baseMessage);
         }
       } finally {
+        isSubmittingOrderRef.current = false;
         setIsSubmittingOrder(false);
       }
     },
@@ -565,18 +586,30 @@ function StorefrontView({ slug }: StorefrontViewProps) {
       </main>
 
       <footer
-        className={`border-t border-stone-200/85 bg-white py-5 ${
+        className={`border-t border-stone-200/85 bg-white py-4 ${
           hasCartBar ? 'pb-24' : ''
         }`}
       >
-        <div className="mx-auto flex max-w-2xl items-center justify-between px-4 text-xs text-stone-500">
-          <span className="truncate pr-3 font-medium text-stone-600">{vendor.name}</span>
-          <Link
-            to="/"
-            className="focus-ring shrink-0 rounded-md px-1 py-0.5 font-medium text-stone-600 transition-colors hover:text-stone-950"
-          >
-            Powered by ShopEasy
-          </Link>
+        <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 text-xs text-stone-500">
+          <span className="min-w-0 truncate font-medium text-stone-600">{vendor.name}</span>
+          <div className="flex shrink-0 items-center gap-3">
+            <Link
+              id="storefront-admin-link"
+              to={`/${encodeURIComponent(vendor.slug)}/admin/login`}
+              className="focus-ring inline-flex min-h-11 items-center rounded-lg px-1.5 font-medium text-stone-500 transition-colors hover:text-stone-900"
+            >
+              Store Admin
+            </Link>
+            <span className="text-stone-300" aria-hidden="true">
+              /
+            </span>
+            <Link
+              to="/"
+              className="focus-ring inline-flex min-h-11 items-center rounded-lg px-1.5 font-medium text-stone-600 transition-colors hover:text-stone-950"
+            >
+              Powered by ShopEasy
+            </Link>
+          </div>
         </div>
       </footer>
 

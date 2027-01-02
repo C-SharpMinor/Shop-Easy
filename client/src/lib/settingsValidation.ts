@@ -160,6 +160,7 @@ export function validateSettingsDraft(draft: SettingsFormDraft): SettingsValidat
       try {
         const parsed = new URL(trimmedLogo);
         const isLocalDevHttp =
+          import.meta.env.DEV &&
           parsed.protocol === 'http:' &&
           (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1');
         if (parsed.protocol !== 'https:' && !isLocalDevHttp) {

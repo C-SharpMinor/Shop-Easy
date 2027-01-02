@@ -6,6 +6,7 @@ import {
   detectImageFormat,
   extractVendorOwnedStoragePath,
   MAX_IMAGE_UPLOAD_BYTES,
+  stripImageMetadata,
 } from '../lib/imageFormat.js';
 import { HttpError } from '../middleware/errorHandler.js';
 
@@ -14,6 +15,7 @@ export {
   detectImageFormat,
   extractVendorOwnedStoragePath,
   MAX_IMAGE_UPLOAD_BYTES,
+  stripImageMetadata,
   type DetectedImageFormat,
 } from '../lib/imageFormat.js';
 
@@ -91,12 +93,13 @@ export async function uploadVendorImage(vendorId: string, buffer: Buffer): Promi
 
   await ensureStorageBucket();
 
+  const sanitizedBuffer = stripImageMetadata(buffer, format);
   const bucket = env.SUPABASE_STORAGE_BUCKET;
   const objectPath = `${vendorId}/${randomUUID()}.${format.ext}`;
 
   const { error: uploadError } = await supabase.storage
     .from(bucket)
-    .upload(objectPath, buffer, {
+    .upload(objectPath, sanitizedBuffer, {
       contentType: format.mimeType,
       cacheControl: '31536000',
       upsert: false,

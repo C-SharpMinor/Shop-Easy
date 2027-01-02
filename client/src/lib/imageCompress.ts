@@ -3,7 +3,13 @@ export const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
 export const MAX_RAW_INPUT_BYTES = 15 * 1024 * 1024;
 
 const HEIC_EXTENSION_REGEX = /\.(heic|heif)$/i;
-const SAFE_IMAGE_EXTENSION_REGEX = /\.(jpe?g|png|webp|gif|bmp|avif)$/i;
+const SAFE_IMAGE_EXTENSION_REGEX = /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i;
+
+function isHeicFile(file: { name: string; type: string }): boolean {
+  const mime = (file.type || '').trim().toLowerCase();
+  const name = (file.name || '').trim();
+  return mime === 'image/heic' || mime === 'image/heif' || HEIC_EXTENSION_REGEX.test(name);
+}
 
 export interface Dimensions {
   width: number;
@@ -37,12 +43,6 @@ export function validateImageFileBeforeCompress(file: {
   if (file.size > MAX_RAW_INPUT_BYTES) {
     throw new Error(
       'This photo is over 15MB and may be too large to process on mobile. Please pick a smaller image.',
-    );
-  }
-
-  if (mime === 'image/heic' || mime === 'image/heif' || HEIC_EXTENSION_REGEX.test(name)) {
-    throw new Error(
-      'iPhone HEIC photos are not supported directly. Please take a screenshot or export it as JPEG/PNG first.',
     );
   }
 
@@ -118,6 +118,14 @@ function loadImageElement(file: File): Promise<{ img: HTMLImageElement; revoke: 
     img.onload = () => resolve({ img, revoke: () => URL.revokeObjectURL(objectUrl) });
     img.onerror = () => {
       URL.revokeObjectURL(objectUrl);
+      if (isHeicFile(file)) {
+        reject(
+          new Error(
+            'This browser could not decode this iPhone HEIC photo directly. Open on iPhone Safari or export it as JPEG/PNG first.',
+          ),
+        );
+        return;
+      }
       reject(new Error('Could not read this image file. Try a JPEG, PNG, or WebP photo.'));
     };
     img.src = objectUrl;
@@ -148,7 +156,7 @@ export async function compressProductImage(file: File): Promise<CompressedImageR
   let drawSource: CanvasImageSource;
   let sourceWidth: number;
   let sourceHeight: number;
-  let cleanup: () => void = () => {};
+  let cleanup: (() => void) | undefined;
 
   if (typeof createImageBitmap === 'function') {
     try {
@@ -211,6 +219,6 @@ export async function compressProductImage(file: File): Promise<CompressedImageR
       compressedBytes: compressedFile.size,
     };
   } finally {
-    cleanup();
+    cleanup?.();
   }
 }

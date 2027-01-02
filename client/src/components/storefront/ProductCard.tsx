@@ -40,6 +40,13 @@ export function ProductCard({
         id={`product-card-${product.id}`}
         type="button"
         onClick={() => onSelect(product)}
+        aria-label={`${product.name}, ${formatNaira(product.price_ngn)}, ${
+          !product.in_stock
+            ? 'Out of Stock'
+            : quantity > 0
+              ? `${quantity} in order`
+              : 'In Stock'
+        }`}
         className="flex flex-1 flex-col text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900/25 focus-visible:ring-inset"
       >
         <div className="relative aspect-square w-full overflow-hidden border-b border-stone-100 bg-stone-100">
@@ -86,7 +93,7 @@ export function ProductCard({
               style={{ backgroundColor: safeAccent, color: accentText }}
               className="font-price absolute top-2 right-2 inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap shadow-sm ring-1 ring-inset ring-black/10"
             >
-              {quantity} in bag
+              {quantity} in order
             </span>
           ) : null}
         </div>

@@ -141,13 +141,16 @@ export function discoverSeedJsonFiles(
           (entry) =>
             entry.isFile() &&
             !entry.name.startsWith('.') &&
-            entry.name.toLowerCase().endsWith('.json'),
+            entry.name.toLowerCase().endsWith('.json') &&
+            entry.name.toLowerCase() !== 'sample-vendor.json',
         )
         .map((entry) => path.join(resolved, entry.name))
         .sort((a, b) => a.localeCompare(b));
 
       if (entries.length === 0) {
-        throw new Error(`Directory contains no .json seed files: ${rawTarget}`);
+        throw new Error(
+          `Directory contains no vendor .json seed files (sample-vendor.json is skipped during directory runs): ${rawTarget}`,
+        );
       }
 
       for (const filePath of entries) {

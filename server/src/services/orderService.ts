@@ -13,14 +13,22 @@ import {
 
 const MAX_ITEM_QTY = 99;
 const MAX_CODE_ATTEMPTS = 5;
+const ORDER_CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 export const MAX_ORDER_TOTAL_NGN = 2_000_000_000; // Safely below PostgreSQL int4 max (2,147,483,647)
 export const DEFAULT_FALLBACK_DELIVERY_ZONE = 'Standard Delivery';
 
-function generateOrderCode(attempt: number): string {
-  if (attempt < 3) {
-    return `ORD-${randomInt(1000, 10000)}`;
+/**
+ * Generates an unambiguous 6-character alphanumeric order code (e.g. `ORD-7K4M9P`,
+ * 32^6 > 1.07 billion combinations; 7 chars on retries >= 3) to prevent cross-tenant
+ * global `order_code` collisions and 4-digit WhatsApp receipt guessing.
+ */
+export function generateOrderCode(attempt: number): string {
+  const length = attempt < 3 ? 6 : 7;
+  let suffix = '';
+  for (let i = 0; i < length; i += 1) {
+    suffix += ORDER_CODE_ALPHABET[randomInt(0, ORDER_CODE_ALPHABET.length)];
   }
-  return `ORD-${randomInt(10000, 100000)}`;
+  return `ORD-${suffix}`;
 }
 
 function consolidateRequestedItems(

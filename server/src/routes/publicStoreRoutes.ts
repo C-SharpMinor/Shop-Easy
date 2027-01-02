@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { HttpError } from '../middleware/errorHandler.js';
 import {
+  enforceValidStoreOrderRateLimit,
   publicOrderCreateRateLimit,
   publicStoreReadRateLimit,
 } from '../middleware/rateLimiter.js';
@@ -29,6 +30,7 @@ publicStoreRoutes.post('/:slug/orders', publicOrderCreateRateLimit, async (req, 
   try {
     const { slug } = slugParamSchema.parse(req.params);
     const body = createOrderBodySchema.parse(req.body);
+    enforceValidStoreOrderRateLimit(slug, res);
     const orderResult = await createStoreOrder(slug, body);
 
     res.status(201).json(orderResult);

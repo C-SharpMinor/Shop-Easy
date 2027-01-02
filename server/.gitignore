@@ -3,6 +3,8 @@
 !.env.example
 node_modules
 dist
+seeds/*.json
+!seeds/sample-vendor.json
 seeds/prospects/
 seeds/daily-batch/
 seeds/private/

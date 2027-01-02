@@ -21,28 +21,50 @@ export function sanitizeMultiLineText(value: string): string {
     .trim();
 }
 
+const PRIVATE_OR_LOOPBACK_HOST_REGEX =
+  /^(?:localhost|.*\.localhost|.*\.local|.*\.internal|0\.0\.0\.0|127(?:\.\d{1,3}){3}|10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|169\.254(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}|\[?::1\]?|\[?fe80:.*|\[?fc00:.*|\[?fd00:.*)$/i;
+
+export interface ExternalImageUrlOptions {
+  allowLocalDevHttp?: boolean;
+}
+
 /**
  * Validates external product/logo image URLs:
- * requires `https://` everywhere, allowing `http://localhost` / `http://127.0.0.1`
- * only for local development.
+ * - Requires `https://` and blocks loopback/private/link-local hosts in production.
+ * - Allows `http://localhost` / `http://127.0.0.1` ONLY outside production (`allowLocalDevHttp`).
  */
-export function isAllowedExternalImageUrl(value: string): boolean {
+export function isAllowedExternalImageUrl(
+  value: string,
+  options?: ExternalImageUrlOptions,
+): boolean {
   if (!value || value.length > 2048) {
     return false;
   }
 
+  const allowLocalDevHttp =
+    options?.allowLocalDevHttp ?? process.env.NODE_ENV !== 'production';
+
   try {
     const parsed = new URL(value);
-    if (parsed.protocol === 'https:') {
-      return true;
-    }
+    const hostname = parsed.hostname.trim().toLowerCase();
+
     if (
+      allowLocalDevHttp &&
       parsed.protocol === 'http:' &&
-      (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')
+      (hostname === 'localhost' || hostname === '127.0.0.1')
     ) {
       return true;
     }
-    return false;
+
+    if (parsed.protocol !== 'https:') {
+      return false;
+    }
+
+    if (PRIVATE_OR_LOOPBACK_HOST_REGEX.test(hostname)) {
+      return false;
+    }
+
+    return true;
   } catch {
     return false;
   }

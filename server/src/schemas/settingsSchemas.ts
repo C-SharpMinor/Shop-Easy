@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { normalizeWhatsAppDigits } from '../../../shared/delivery.js';
+import { env } from '../config/env.js';
 import {
   isAllowedExternalImageUrl,
   sanitizeMultiLineText,
@@ -43,7 +44,9 @@ const optionalLogoUrlSchema = z
     if (value === undefined || value === null) {
       return true;
     }
-    return isAllowedExternalImageUrl(value);
+    return isAllowedExternalImageUrl(value, {
+      allowLocalDevHttp: env.NODE_ENV !== 'production',
+    });
   }, 'Logo URL must be a valid https:// link');
 
 const deliveryZoneSchema = z.object({

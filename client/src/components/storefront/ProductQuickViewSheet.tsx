@@ -173,7 +173,7 @@ export function ProductQuickViewSheet({
                   Currently Out of Stock
                 </button>
               ) : quantity > 0 ? (
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2.5">
                   <QuantityStepper
                     quantity={quantity}
                     productName={product.name}
@@ -187,11 +187,10 @@ export function ProductQuickViewSheet({
                     type="button"
                     onClick={onClose}
                     style={{ backgroundColor: safeAccent, color: accentText }}
-                    className="focus-ring inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-bold shadow-xs ring-1 ring-inset ring-black/8 transition-opacity hover:opacity-95 active:scale-[0.99]"
+                    className="focus-ring inline-flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-xl px-3 text-[13px] font-bold whitespace-nowrap shadow-xs ring-1 ring-inset ring-black/8 transition-opacity hover:opacity-95 active:scale-[0.99] sm:px-4 sm:text-sm"
                   >
-                    <span>Done</span>
-                    <span className="font-price opacity-90">
-                      · {formatNaira(product.price_ngn * quantity)}
+                    <span className="font-price truncate">
+                      Done · {formatNaira(product.price_ngn * quantity)}
                     </span>
                   </button>
                 </div>
@@ -201,7 +200,7 @@ export function ProductQuickViewSheet({
                   type="button"
                   onClick={() => onAdd(product.id)}
                   style={{ backgroundColor: safeAccent, color: accentText }}
-                  className="focus-ring inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold shadow-xs ring-1 ring-inset ring-black/8 transition-opacity hover:opacity-95 active:scale-[0.99]"
+                  className="focus-ring inline-flex min-h-12 w-full items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-bold whitespace-nowrap shadow-xs ring-1 ring-inset ring-black/8 transition-opacity hover:opacity-95 active:scale-[0.99]"
                 >
                   <span>Add to Order</span>
                   <span className="font-price opacity-90">

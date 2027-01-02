@@ -62,14 +62,17 @@ export function CheckoutDrawer({
   onClose,
 }: CheckoutDrawerProps) {
   const [fieldErrors, setFieldErrors] = useState<CheckoutFieldErrors>({});
+  const [confirmClearOrder, setConfirmClearOrder] = useState(false);
 
-  const zones: DeliveryZone[] =
-    vendor.delivery_zones.length > 0 ? vendor.delivery_zones : [FALLBACK_ZONE];
+  const hasVendorZones = vendor.delivery_zones.length > 0;
+  const zones: DeliveryZone[] = hasVendorZones ? vendor.delivery_zones : [FALLBACK_ZONE];
 
-  const activeZone = zones.find((zone) => zone.label === selectedZoneLabel) ?? zones[0];
-  const deliveryFee = activeZone.fee;
+  const activeZone: DeliveryZone | null = hasVendorZones
+    ? (zones.find((zone) => zone.label === selectedZoneLabel) ?? null)
+    : FALLBACK_ZONE;
+  const deliveryFee = activeZone ? activeZone.fee : 0;
   const grandTotal = subtotal + deliveryFee;
-  const pickupSelected = isPickupZone(activeZone.label);
+  const pickupSelected = activeZone ? isPickupZone(activeZone.label) : false;
   const totalItemCount = items.reduce((sum, entry) => sum + entry.qty, 0);
 
   const safeAccent = getSafeAccentColor(vendor.accent_color);
@@ -139,7 +142,7 @@ export function CheckoutDrawer({
       {
         customerName: buyerProfile.customerName,
         customerPhone: buyerProfile.customerPhone,
-        deliveryZone: activeZone.label,
+        deliveryZone: activeZone?.label ?? '',
         deliveryAddress: buyerProfile.deliveryAddress,
         orderNotes,
         itemCount: totalItemCount,
@@ -151,18 +154,24 @@ export function CheckoutDrawer({
     if (hasCheckoutErrors(errors)) {
       setFieldErrors(errors);
 
-      const firstErrorId = errors.customerName
-        ? 'checkout-customer-name'
-        : errors.customerPhone
-          ? 'checkout-customer-phone'
-          : errors.deliveryAddress
-            ? 'checkout-delivery-address'
-            : errors.orderNotes
-              ? 'checkout-order-notes'
-              : null;
+      const firstErrorId = errors.deliveryZone
+        ? 'checkout-zone-0'
+        : errors.customerName
+          ? 'checkout-customer-name'
+          : errors.customerPhone
+            ? 'checkout-customer-phone'
+            : errors.deliveryAddress
+              ? 'checkout-delivery-address'
+              : errors.orderNotes
+                ? 'checkout-order-notes'
+                : null;
       if (firstErrorId) {
         document.getElementById(firstErrorId)?.focus();
       }
+      return;
+    }
+
+    if (!activeZone) {
       return;
     }
 
@@ -274,38 +283,95 @@ export function CheckoutDrawer({
             className="flex min-h-0 flex-1 flex-col"
           >
             <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 py-5">
-              {/* Cart Items */}
-              <section aria-label="Selected items">
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <h3 className="font-display text-xs font-bold tracking-[0.04em] text-stone-600 uppercase">
-                    Items ({totalItemCount})
-                  </h3>
+              {submitError ? (
+                <section
+                  id="checkout-submit-error"
+                  role="alert"
+                  className="flex items-start justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs leading-relaxed font-medium text-rose-900"
+                >
+                  <span className="min-w-0 flex-1">{submitError}</span>
                   <button
-                    id="checkout-clear-cart"
                     type="button"
-                    disabled={isSubmitting}
-                    onClick={() => {
-                      onClearSubmitError();
-                      onClearCart();
-                    }}
-                    className="focus-ring inline-flex min-h-11 items-center rounded-lg px-2.5 text-xs font-semibold text-stone-500 transition-colors hover:bg-stone-100 hover:text-rose-700 disabled:opacity-50"
+                    onClick={onClearSubmitError}
+                    className="focus-ring inline-flex min-h-11 shrink-0 items-center rounded-xl px-2.5 text-xs font-bold text-rose-800 transition-colors hover:bg-rose-100"
                   >
-                    Clear cart
+                    Dismiss
                   </button>
-                </div>
+                </section>
+              ) : null}
+
+              {/* Selected Order Items */}
+              <section aria-label="Selected items">
+                {confirmClearOrder ? (
+                  <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50/75 px-3 py-2">
+                    <p className="text-xs font-semibold text-rose-900">
+                      Clear all items from order?
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <button
+                        id="checkout-clear-keep"
+                        type="button"
+                        disabled={isSubmitting}
+                        onClick={() => setConfirmClearOrder(false)}
+                        className="focus-ring inline-flex min-h-11 items-center rounded-xl border border-stone-200 bg-white px-3.5 text-xs font-semibold text-stone-700 transition-colors hover:bg-stone-100"
+                      >
+                        Keep
+                      </button>
+                      <button
+                        id="checkout-clear-confirm"
+                        type="button"
+                        disabled={isSubmitting}
+                        onClick={() => {
+                          setConfirmClearOrder(false);
+                          onClearSubmitError();
+                          onClearCart();
+                        }}
+                        className="focus-ring inline-flex min-h-11 items-center rounded-xl bg-rose-600 px-3.5 text-xs font-bold text-white transition-colors hover:bg-rose-700 disabled:opacity-60"
+                      >
+                        Confirm clear
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <h3 className="font-display text-xs font-bold tracking-[0.04em] text-stone-600 uppercase">
+                      Items ({totalItemCount})
+                    </h3>
+                    <button
+                      id="checkout-clear-cart"
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={() => setConfirmClearOrder(true)}
+                      className="focus-ring inline-flex min-h-11 items-center rounded-lg px-2.5 text-xs font-semibold text-stone-500 transition-colors hover:bg-stone-100 hover:text-rose-700 disabled:opacity-50"
+                    >
+                      Clear order
+                    </button>
+                  </div>
+                )}
 
                 <ul className="surface-card divide-y divide-stone-100 overflow-hidden">
                   {items.map(({ product, qty }) => (
                     <li key={product.id} className="flex items-center justify-between gap-3 p-3.5">
                       <div className="min-w-0 flex-1">
-                        <p className="font-display truncate text-sm font-bold tracking-[-0.01em] text-stone-900">
+                        <p className="font-display line-clamp-2 text-[13.5px] leading-snug font-bold tracking-[-0.01em] text-stone-900 sm:text-sm">
                           {product.name}
                         </p>
                         <p className="font-price mt-0.5 text-xs text-stone-500">
-                          {formatNaira(product.price_ngn)} each ·{' '}
-                          <span className="font-semibold text-stone-800">
-                            {formatNaira(product.price_ngn * qty)}
-                          </span>
+                          {qty === 1 ? (
+                            <span className="font-semibold text-stone-800">
+                              {formatNaira(product.price_ngn)}
+                            </span>
+                          ) : (
+                            <>
+                              <span>
+                                {formatNaira(product.price_ngn)} × {qty}
+                              </span>{' '}
+                              ·{' '}
+                              <span className="font-semibold text-stone-800">
+                                {formatNaira(product.price_ngn * qty)}
+                              </span>
+                            </>
+                          )}
                         </p>
                       </div>
 
@@ -316,13 +382,11 @@ export function CheckoutDrawer({
                         idPrefix={`drawer-item-${product.id}`}
                         onIncrement={() => {
                           if (!isSubmitting) {
-                            onClearSubmitError();
                             onIncrementItem(product.id);
                           }
                         }}
                         onDecrement={() => {
                           if (!isSubmitting) {
-                            onClearSubmitError();
                             onDecrementItem(product.id);
                           }
                         }}
@@ -340,12 +404,18 @@ export function CheckoutDrawer({
               {/* Delivery Zone Selector */}
               <fieldset className="space-y-2.5" disabled={isSubmitting}>
                 <legend className="font-display text-xs font-bold tracking-[0.04em] text-stone-600 uppercase">
-                  Delivery / Pickup Zone
+                  Delivery / Pickup Zone <span className="text-rose-600">*</span>
                 </legend>
+
+                {!activeZone && !fieldErrors.deliveryZone ? (
+                  <p className="text-xs font-medium text-stone-600">
+                    Choose your delivery area or pickup option below:
+                  </p>
+                ) : null}
 
                 <div className="space-y-2">
                   {zones.map((zone, index) => {
-                    const checked = zone.label === activeZone.label;
+                    const checked = activeZone?.label === zone.label;
                     const zoneInputId = `checkout-zone-${index}`;
 
                     return (
@@ -467,7 +537,7 @@ export function CheckoutDrawer({
                   ) : null}
                 </div>
 
-                {pickupSelected ? (
+                {pickupSelected && activeZone ? (
                   <div className="flex items-start gap-2.5 rounded-xl border border-emerald-600/25 bg-emerald-50/85 px-3.5 py-2.5 text-xs leading-relaxed font-medium text-emerald-950">
                     <svg
                       className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700"
@@ -575,13 +645,27 @@ export function CheckoutDrawer({
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-stone-600">
-                  <span className="min-w-0 truncate pr-3">Delivery ({activeZone.label})</span>
+                  <span className="min-w-0 truncate pr-3">
+                    {!activeZone
+                      ? 'Delivery / Pickup'
+                      : pickupSelected
+                        ? 'Pickup'
+                        : `Delivery (${activeZone.label})`}
+                  </span>
                   <span
                     className={`font-price shrink-0 font-semibold ${
-                      deliveryFee === 0 ? 'text-emerald-700' : 'text-stone-900'
+                      !activeZone
+                        ? 'text-xs font-medium text-stone-500'
+                        : deliveryFee === 0
+                          ? 'text-emerald-700'
+                          : 'text-stone-900'
                     }`}
                   >
-                    {deliveryFee === 0 ? 'Free' : formatNaira(deliveryFee)}
+                    {!activeZone
+                      ? 'Select zone'
+                      : deliveryFee === 0
+                        ? 'Free'
+                        : formatNaira(deliveryFee)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between border-t border-stone-200 pt-2.5 text-base font-extrabold text-stone-950">
@@ -589,36 +673,13 @@ export function CheckoutDrawer({
                   <span className="font-price">{formatNaira(grandTotal)}</span>
                 </div>
               </section>
-
-              {vendor.bank_details.trim() ? (
-                <section
-                  aria-label="Vendor payment details"
-                  className="surface-card p-4"
-                >
-                  <p className="font-display text-[11px] font-bold tracking-[0.04em] text-stone-600 uppercase">
-                    Bank Transfer Details
-                  </p>
-                  <p className="mt-1.5 text-sm font-semibold whitespace-pre-line text-stone-900">
-                    {vendor.bank_details}
-                  </p>
-                  <p className="mt-1.5 text-xs text-stone-500">
-                    Transfer only after confirming your order on WhatsApp.
-                  </p>
-                </section>
-              ) : null}
-
-              {submitError ? (
-                <section
-                  id="checkout-submit-error"
-                  role="alert"
-                  className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs leading-relaxed font-medium text-rose-900"
-                >
-                  {submitError}
-                </section>
-              ) : null}
             </div>
 
-            <footer className="border-t border-stone-200/85 bg-white px-5 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+            <footer className="border-t border-stone-200/85 bg-white px-5 pt-2.5 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+              <p className="mb-2 text-center text-[11.5px] leading-snug font-medium text-stone-600">
+                No card needed — we log your order code first, then open WhatsApp. Bank details
+                appear on the next screen.
+              </p>
               <button
                 id="checkout-submit-whatsapp"
                 type="submit"

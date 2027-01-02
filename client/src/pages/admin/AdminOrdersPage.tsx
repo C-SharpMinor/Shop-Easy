@@ -1,3 +1,4 @@
+import { normalizeWhatsAppDigits, sanitizePhoneDigits } from '@shared/delivery';
 import type { AdminOrdersStats, Order, OrderStatus, OrderStatusFilter } from '@shared/types';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -28,9 +29,15 @@ const EMPTY_STATS: AdminOrdersStats = {
   paidRevenueToday: 0,
 };
 
+interface ToastAction {
+  label: string;
+  onAction: () => void;
+}
+
 interface ToastMessage {
   text: string;
   tone: 'success' | 'error';
+  action?: ToastAction;
 }
 
 export function AdminOrdersPage() {
@@ -41,6 +48,8 @@ export function AdminOrdersPage() {
   const [loadedFilter, setLoadedFilter] = useState<OrderStatusFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [orders, setOrders] = useState<Order[]>([]);
+  const [hasMoreOrders, setHasMoreOrders] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [stats, setStats] = useState<AdminOrdersStats>(EMPTY_STATS);
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [isFetching, setIsFetching] = useState(true);
@@ -48,20 +57,32 @@ export function AdminOrdersPage() {
   const [reloadTick, setReloadTick] = useState(0);
 
   const [updatingOrderIds, setUpdatingOrderIds] = useState<Set<string>>(() => new Set());
+  const [justPaidOrderIds, setJustPaidOrderIds] = useState<Set<string>>(() => new Set());
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const statusFilterRef = useRef<OrderStatusFilter>(statusFilter);
+  const tabButtonRefs = useRef<Partial<Record<OrderStatusFilter, HTMLButtonElement | null>>>({});
 
-  const showToast = useCallback((text: string, tone: 'success' | 'error' = 'success') => {
-    setToast({ text, tone });
-    if (toastTimerRef.current !== null) {
-      window.clearTimeout(toastTimerRef.current);
-    }
-    const durationMs = tone === 'error' ? 5500 : 2800;
-    toastTimerRef.current = window.setTimeout(() => {
-      setToast(null);
-      toastTimerRef.current = null;
-    }, durationMs);
-  }, []);
+  useEffect(() => {
+    statusFilterRef.current = statusFilter;
+    const activeTabEl = tabButtonRefs.current[statusFilter];
+    activeTabEl?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+  }, [statusFilter]);
+
+  const showToast = useCallback(
+    (text: string, tone: 'success' | 'error' = 'success', action?: ToastAction) => {
+      setToast({ text, tone, action });
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      const durationMs = tone === 'error' ? 5500 : action ? 5000 : 2800;
+      toastTimerRef.current = window.setTimeout(() => {
+        setToast(null);
+        toastTimerRef.current = null;
+      }, durationMs);
+    },
+    [],
+  );
 
   useEffect(() => {
     return () => {
@@ -91,8 +112,10 @@ export function AdminOrdersPage() {
     fetchAdminOrders(vendor.slug, statusFilter, controller.signal)
       .then((response) => {
         setOrders(response.orders);
+        setHasMoreOrders(Boolean(response.hasMore));
         setStats(response.stats);
         setLoadedFilter(statusFilter);
+        setJustPaidOrderIds(new Set());
         setLoadError(null);
         setHasLoadedOnce(true);
         setIsFetching(false);
@@ -120,6 +143,7 @@ export function AdminOrdersPage() {
       }
       setLoadError(null);
       setIsFetching(true);
+      setJustPaidOrderIds(new Set());
       setStatusFilter(nextFilter);
     },
     [statusFilter],
@@ -128,11 +152,62 @@ export function AdminOrdersPage() {
   const handleRefresh = useCallback(() => {
     setLoadError(null);
     setIsFetching(true);
+    setJustPaidOrderIds(new Set());
     setReloadTick((tick) => tick + 1);
   }, []);
 
-  const handleUpdateStatus = useCallback(
-    async (order: Order, nextStatus: OrderStatus) => {
+  const handleLoadOlderOrders = useCallback(async () => {
+    if (isLoadingMore || isFetching || !hasMoreOrders) {
+      return;
+    }
+    setIsLoadingMore(true);
+    const filterAtStart = statusFilterRef.current;
+    try {
+      const response = await fetchAdminOrders(vendor.slug, filterAtStart, undefined, orders.length);
+      if (statusFilterRef.current !== filterAtStart) {
+        return;
+      }
+      setStats(response.stats);
+      setHasMoreOrders(Boolean(response.hasMore));
+      setOrders((prev) => {
+        const existingIds = new Set(prev.map((item) => item.id));
+        const appended = response.orders.filter((item) => !existingIds.has(item.id));
+        return [...prev, ...appended];
+      });
+    } catch (error: unknown) {
+      if (redirectIfAuthExpired(error)) {
+        return;
+      }
+      showToast(
+        error instanceof Error ? error.message : 'Could not load older orders.',
+        'error',
+      );
+    } finally {
+      setIsLoadingMore(false);
+    }
+  }, [isLoadingMore, isFetching, hasMoreOrders, vendor.slug, orders.length, redirectIfAuthExpired, showToast]);
+
+  const handleDismissHandoff = useCallback((orderId: string) => {
+    setJustPaidOrderIds((prev) => {
+      const next = new Set(prev);
+      next.delete(orderId);
+      return next;
+    });
+
+    if (statusFilterRef.current === 'pending') {
+      setOrders((prev) =>
+        prev.filter((item) => !(item.id === orderId && item.status !== 'pending')),
+      );
+    }
+  }, []);
+
+  const applyStatusMutation = useCallback(
+    async (
+      order: Order,
+      nextStatus: OrderStatus,
+      undoAction?: ToastAction,
+      enablePaidHandoff = false,
+    ) => {
       setUpdatingOrderIds((prev) => new Set(prev).add(order.id));
       try {
         const { order: updatedOrder, stats: freshStats } = await updateAdminOrderStatus(
@@ -144,14 +219,39 @@ export function AdminOrdersPage() {
         if (freshStats) {
           setStats(freshStats);
         }
+
+        const transitionedPendingToPaid =
+          enablePaidHandoff && order.status === 'pending' && updatedOrder.status === 'paid';
+
+        setJustPaidOrderIds((prev) => {
+          const next = new Set(prev);
+          if (transitionedPendingToPaid) {
+            next.add(updatedOrder.id);
+          } else {
+            next.delete(updatedOrder.id);
+          }
+          return next;
+        });
+
         setOrders((prev) => {
-          if (statusFilter !== 'all' && updatedOrder.status !== statusFilter) {
+          const currentFilter = statusFilterRef.current;
+          // Keep just-paid cards in place during Pending triage so the vendor can send
+          // the WhatsApp receipt confirmation and copy PAID rider details in one flow.
+          if (
+            currentFilter !== 'all' &&
+            updatedOrder.status !== currentFilter &&
+            !transitionedPendingToPaid
+          ) {
             return prev.filter((item) => item.id !== updatedOrder.id);
           }
           return prev.map((item) => (item.id === updatedOrder.id ? updatedOrder : item));
         });
 
-        showToast(`${updatedOrder.order_code} marked ${STATUS_LABELS[updatedOrder.status]}`);
+        showToast(
+          `${updatedOrder.order_code} marked ${STATUS_LABELS[updatedOrder.status]}`,
+          'success',
+          undoAction,
+        );
       } catch (error: unknown) {
         if (redirectIfAuthExpired(error)) {
           return;
@@ -168,7 +268,25 @@ export function AdminOrdersPage() {
         });
       }
     },
-    [vendor.slug, statusFilter, showToast, redirectIfAuthExpired],
+    [vendor.slug, showToast, redirectIfAuthExpired],
+  );
+
+  const handleUpdateStatus = useCallback(
+    async (order: Order, nextStatus: OrderStatus) => {
+      const previousStatus = order.status;
+      const undoOption: ToastAction | undefined =
+        previousStatus !== nextStatus
+          ? {
+              label: 'Undo',
+              onAction: () => {
+                void applyStatusMutation({ ...order, status: nextStatus }, previousStatus);
+              },
+            }
+          : undefined;
+
+      await applyStatusMutation(order, nextStatus, undoOption, true);
+    },
+    [applyStatusMutation],
   );
 
   const visibleOrders = useMemo(() => {
@@ -177,18 +295,38 @@ export function AdminOrdersPage() {
       return orders;
     }
 
+    const queryDigits = sanitizePhoneDigits(query);
+    const normalizedQueryDigits =
+      queryDigits.length >= 10 ? normalizeWhatsAppDigits(query) : queryDigits;
+
     return orders.filter((order) => {
-      return (
+      if (
         order.order_code.toLowerCase().includes(query) ||
         order.customer_name.toLowerCase().includes(query) ||
         order.customer_phone.toLowerCase().includes(query) ||
         order.delivery_zone.toLowerCase().includes(query)
-      );
+      ) {
+        return true;
+      }
+
+      if (queryDigits.length >= 3) {
+        const rawOrderDigits = sanitizePhoneDigits(order.customer_phone);
+        const normalizedOrderDigits = normalizeWhatsAppDigits(order.customer_phone);
+        return (
+          rawOrderDigits.includes(queryDigits) ||
+          normalizedOrderDigits.includes(queryDigits) ||
+          (normalizedQueryDigits.length >= 3 &&
+            normalizedOrderDigits.includes(normalizedQueryDigits))
+        );
+      }
+
+      return false;
     });
   }, [orders, searchQuery]);
 
   const safeAccent = getSafeAccentColor(vendor.accent_color);
   const accentText = getContrastTextColor(safeAccent);
+  const isSwitchingTab = loadedFilter !== statusFilter && isFetching;
 
   if (!hasLoadedOnce && isFetching) {
     return (
@@ -296,9 +434,11 @@ export function AdminOrdersPage() {
             type="search"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="Search code, name, or phone..."
+            placeholder="Search code, name, phone..."
             aria-label="Search orders"
-            className="input-field h-11 w-full pr-11 pl-10 text-base text-stone-900 sm:text-sm"
+            className={`input-field h-11 w-full pl-10 text-base text-stone-900 sm:text-sm ${
+              searchQuery ? 'pr-11' : 'pr-3.5'
+            }`}
           />
 
           {searchQuery ? (
@@ -322,49 +462,73 @@ export function AdminOrdersPage() {
           ) : null}
         </div>
 
-        <div
-          role="tablist"
-          aria-label="Order status filter"
-          className="no-scrollbar -mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-0.5"
-        >
-          {STATUS_FILTERS.map((item) => {
-            const active = statusFilter === item.value;
-            return (
-              <button
-                key={item.value}
-                id={`admin-orders-filter-${item.value}`}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => handleSelectFilter(item.value)}
-                style={
-                  active
-                    ? { backgroundColor: safeAccent, color: accentText, borderColor: safeAccent }
-                    : undefined
-                }
-                className={`focus-ring inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-xs font-semibold whitespace-nowrap transition-colors ${
-                  active
-                    ? 'shadow-xs ring-1 ring-inset ring-black/8'
-                    : 'border-stone-200 bg-white text-stone-700 shadow-[0_1px_2px_rgb(12_10_9/0.02)] hover:border-stone-300 hover:bg-stone-100/60 hover:text-stone-950'
-                }`}
-              >
-                <span>{item.label}</span>
-                {item.value === 'pending' && stats.pendingCount > 0 ? (
-                  <span
-                    className={`font-price rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                      active ? 'bg-white/20 text-current' : 'bg-amber-100 text-amber-950'
-                    }`}
-                  >
-                    {stats.pendingCount}
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
+        <div className="relative -mx-4">
+          <div
+            role="tablist"
+            aria-label="Order status filter"
+            className="no-scrollbar flex items-center gap-2 overflow-x-auto px-4 pr-10 pb-0.5"
+          >
+            {STATUS_FILTERS.map((item) => {
+              const active = statusFilter === item.value;
+              return (
+                <button
+                  key={item.value}
+                  ref={(el) => {
+                    tabButtonRefs.current[item.value] = el;
+                  }}
+                  id={`admin-orders-filter-${item.value}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => handleSelectFilter(item.value)}
+                  style={
+                    active
+                      ? { backgroundColor: safeAccent, color: accentText, borderColor: safeAccent }
+                      : undefined
+                  }
+                  className={`focus-ring inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+                    active
+                      ? 'shadow-xs ring-1 ring-inset ring-black/8'
+                      : 'border-stone-200 bg-white text-stone-700 shadow-[0_1px_2px_rgb(12_10_9/0.02)] hover:border-stone-300 hover:bg-stone-100/60 hover:text-stone-950'
+                  }`}
+                >
+                  <span>{item.label}</span>
+                  {item.value === 'pending' && stats.pendingCount > 0 ? (
+                    <span
+                      className={`font-price rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                        active ? 'bg-white/20 text-current' : 'bg-amber-100 text-amber-950'
+                      }`}
+                    >
+                      {stats.pendingCount}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-linear-to-l from-stone-50 to-transparent"
+          />
         </div>
+
+        {searchQuery.trim() && statusFilter !== 'all' ? (
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-stone-200/80 bg-white px-3 py-1.5 text-xs text-stone-600">
+            <span>
+              Searching <strong className="font-semibold text-stone-900">{STATUS_LABELS[statusFilter]}</strong> orders
+            </span>
+            <button
+              type="button"
+              onClick={() => handleSelectFilter('all')}
+              className="focus-ring inline-flex min-h-9 items-center rounded-lg px-2 font-semibold text-stone-900 underline"
+            >
+              Search All
+            </button>
+          </div>
+        ) : null}
       </section>
 
-      {loadError ? (
+      {loadError && loadedFilter === statusFilter ? (
         <div
           role="alert"
           className="flex items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-900"
@@ -380,7 +544,13 @@ export function AdminOrdersPage() {
         </div>
       ) : null}
 
-      {loadedFilter !== statusFilter && loadError ? (
+      {isSwitchingTab ? (
+        <div className="space-y-3" aria-busy="true" aria-label="Loading filtered orders">
+          {[0, 1].map((row) => (
+            <div key={row} className="h-44 w-full animate-pulse rounded-2xl bg-white" />
+          ))}
+        </div>
+      ) : loadedFilter !== statusFilter && loadError ? (
         <section className="surface-card px-5 py-10 text-center">
           <h2 className="font-display text-base font-bold text-stone-900">
             Couldn&apos;t load {statusFilter === 'all' ? 'orders' : `${statusFilter} orders`}
@@ -400,19 +570,40 @@ export function AdminOrdersPage() {
         <section className="surface-card px-5 py-12 text-center">
           <h2 className="font-display text-base font-bold text-stone-900">
             {searchQuery.trim()
-              ? 'No matching orders'
+              ? `No matching ${statusFilter === 'all' ? '' : `${STATUS_LABELS[statusFilter].toLowerCase()} `}orders`
               : statusFilter === 'all'
                 ? 'No orders yet'
                 : `No ${statusFilter} orders`}
           </h2>
           <p className="mt-1.5 text-xs leading-relaxed text-stone-600">
-            {searchQuery.trim()
-              ? 'Try another order code, customer name, or phone number.'
-              : statusFilter === 'all'
-                ? `Orders submitted from /${vendor.slug} will appear here automatically.`
-                : 'Switch back to All to view your full order history.'}
+            {searchQuery.trim() && statusFilter !== 'all'
+              ? 'This order may be in another status tab.'
+              : searchQuery.trim()
+                ? 'Try another order code, customer name, or phone number.'
+                : statusFilter === 'all'
+                  ? `Orders submitted from /${vendor.slug} will appear here automatically.`
+                  : 'Switch back to All to view your full order history.'}
           </p>
-          {searchQuery.trim() || statusFilter !== 'all' ? (
+          {searchQuery.trim() && statusFilter !== 'all' ? (
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              <button
+                id="admin-orders-search-all-tabs"
+                type="button"
+                onClick={() => handleSelectFilter('all')}
+                className="focus-ring inline-flex min-h-11 items-center rounded-xl bg-stone-900 px-4 text-xs font-semibold text-white transition-colors hover:bg-stone-800"
+              >
+                Search All Orders
+              </button>
+              <button
+                id="admin-orders-reset-filter"
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="focus-ring inline-flex min-h-11 items-center rounded-xl border border-stone-200 bg-white px-3.5 text-xs font-semibold text-stone-700 transition-colors hover:bg-stone-100"
+              >
+                Clear Search
+              </button>
+            </div>
+          ) : searchQuery.trim() || statusFilter !== 'all' ? (
             <button
               id="admin-orders-reset-filter"
               type="button"
@@ -436,30 +627,62 @@ export function AdminOrdersPage() {
               order={order}
               vendor={vendor}
               isUpdating={updatingOrderIds.has(order.id)}
+              isJustPaidHandoff={justPaidOrderIds.has(order.id)}
+              activeFilter={statusFilter}
               onUpdateStatus={handleUpdateStatus}
+              onDismissHandoff={handleDismissHandoff}
               onNotify={showToast}
             />
           ))}
+
+          {hasMoreOrders ? (
+            <div className="pt-1">
+              <button
+                id="admin-orders-load-more"
+                type="button"
+                disabled={isLoadingMore || isFetching}
+                onClick={() => void handleLoadOlderOrders()}
+                className="focus-ring inline-flex min-h-11 w-full items-center justify-center rounded-2xl border border-stone-200 bg-white px-4 text-xs font-semibold text-stone-700 shadow-(--shadow-card) transition-colors hover:border-stone-300 hover:bg-stone-100 hover:text-stone-950 disabled:opacity-60"
+              >
+                {isLoadingMore ? 'Loading older orders...' : 'Load older orders'}
+              </button>
+            </div>
+          ) : null}
         </div>
       )}
 
       {toast ? (
         <div
           role="status"
-          className="animate-sheet-up fixed inset-x-4 bottom-20 z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl px-4 py-1.5 text-xs font-semibold shadow-lg"
+          className="animate-fade-in fixed inset-x-4 top-[4.25rem] z-40 mx-auto flex max-w-md items-center justify-between gap-2 rounded-2xl px-4 py-1.5 text-xs font-semibold shadow-lg"
           style={{
             backgroundColor: toast.tone === 'error' ? '#9f1239' : '#1c1917',
             color: '#ffffff',
           }}
         >
           <span className="min-w-0 flex-1 py-1.5">{toast.text}</span>
-          <button
-            type="button"
-            onClick={() => setToast(null)}
-            className="focus-ring inline-flex min-h-11 shrink-0 items-center rounded-xl px-3 text-xs font-bold text-white/85 transition-colors hover:bg-white/10 hover:text-white"
-          >
-            OK
-          </button>
+          <div className="flex shrink-0 items-center gap-1">
+            {toast.action ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const fn = toast.action?.onAction;
+                  setToast(null);
+                  fn?.();
+                }}
+                className="focus-ring inline-flex min-h-11 items-center rounded-xl bg-white/15 px-3 text-xs font-bold text-white transition-colors hover:bg-white/25"
+              >
+                {toast.action.label}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              className="focus-ring inline-flex min-h-11 items-center rounded-xl px-2.5 text-xs font-bold text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+            >
+              OK
+            </button>
+          </div>
         </div>
       ) : null}
     </div>

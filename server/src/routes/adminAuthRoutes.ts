@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import { env } from '../config/env.js';
+import { resolveRequestIps } from '../lib/clientIp.js';
 import { HttpError } from '../middleware/errorHandler.js';
 import {
   checkPinAttemptAllowed,
@@ -16,12 +18,19 @@ import {
   signAdminToken,
 } from '../services/authService.js';
 
+function delayMs(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
 export const adminAuthRoutes = Router();
 
 adminAuthRoutes.post('/:slug/admin/login', async (req, res, next) => {
   try {
     const { slug } = slugParamSchema.parse(req.params);
-    const rateStatus = checkPinAttemptAllowed(req.ip, slug);
+    const { clientIp, peerIp } = resolveRequestIps(req, env.NODE_ENV === 'production');
+    const rateStatus = checkPinAttemptAllowed(clientIp, slug, Date.now(), peerIp);
 
     if (!rateStatus.allowed) {
       res.setHeader('Retry-After', String(rateStatus.retryAfterSeconds));
@@ -39,17 +48,21 @@ adminAuthRoutes.post('/:slug/admin/login', async (req, res, next) => {
 
     const { pin } = adminLoginBodySchema.parse(req.body);
 
+    if (rateStatus.throttleMs && rateStatus.throttleMs > 0) {
+      await delayMs(rateStatus.throttleMs);
+    }
+
     let authResult: Awaited<ReturnType<typeof authenticateVendorPin>>;
     try {
       authResult = await authenticateVendorPin(slug, pin);
     } catch (err) {
       if (err instanceof HttpError && err.statusCode === 401) {
-        recordFailedPinAttempt(req.ip, slug);
+        recordFailedPinAttempt(clientIp, slug, Date.now(), peerIp);
       }
       throw err;
     }
 
-    clearSuccessfulPinAttempt(req.ip, slug);
+    clearSuccessfulPinAttempt(clientIp, slug);
     const token = signAdminToken({
       vendorId: authResult.vendor.id,
       slug: authResult.vendor.slug,

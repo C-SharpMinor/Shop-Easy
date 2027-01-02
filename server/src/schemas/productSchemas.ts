@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { env } from '../config/env.js';
 import { isAllowedExternalImageUrl, sanitizeSingleLineText } from '../lib/inputSanitize.js';
 import { slugParamSchema } from './orderSchemas.js';
 
@@ -35,7 +36,9 @@ const optionalImageUrlSchema = z
     if (value === undefined || value === null) {
       return true;
     }
-    return isAllowedExternalImageUrl(value);
+    return isAllowedExternalImageUrl(value, {
+      allowLocalDevHttp: env.NODE_ENV !== 'production',
+    });
   }, 'Image URL must be a valid https:// link');
 
 export const createProductBodySchema = z.object({

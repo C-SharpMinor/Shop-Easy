@@ -66,8 +66,19 @@ function AdminLoginView({ slug }: AdminLoginViewProps) {
   const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
 
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const submittingRef = useRef(false);
 
   const isLockedOut = lockoutSecondsLeft > 0;
+
+  const clampCaretToEnd = (el: HTMLInputElement | null) => {
+    if (!el) return;
+    try {
+      const end = el.value.length;
+      el.setSelectionRange(end, end);
+    } catch {
+      // Ignore selection errors in restricted webviews
+    }
+  };
 
   useEffect(() => {
     if (!isLockedOut) {
@@ -137,31 +148,23 @@ function AdminLoginView({ slug }: AdminLoginViewProps) {
     };
   }, [bootState]);
 
-  const handlePinChange = (rawValue: string) => {
-    const digitsOnly = rawValue.replace(/\D/g, '').slice(0, 6);
-    setPin(digitsOnly);
-    if (errorMessage && lockoutSecondsLeft === 0) {
-      setErrorMessage(null);
-    }
-  };
-
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!slug || isSubmitting || lockoutSecondsLeft > 0) {
+  const submitPin = async (pinToSubmit: string) => {
+    if (!slug || submittingRef.current || lockoutSecondsLeft > 0) {
       return;
     }
 
-    if (pin.length !== 6) {
+    if (pinToSubmit.length !== 6) {
       setErrorMessage('Enter your 6-digit store PIN.');
       inputRef.current?.focus();
       return;
     }
 
+    submittingRef.current = true;
     setIsSubmitting(true);
     setErrorMessage(null);
 
     try {
-      await adminLogin(slug, pin);
+      await adminLogin(slug, pinToSubmit);
       navigate(getSafeRedirectTarget(slug, routeState.from), { replace: true });
     } catch (error: unknown) {
       const message =
@@ -182,8 +185,31 @@ function AdminLoginView({ slug }: AdminLoginViewProps) {
         });
       }
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
+  };
+
+  const handlePinChange = (rawValue: string) => {
+    const digitsOnly = rawValue.replace(/\D/g, '').slice(0, 6);
+    const previousLength = pin.length;
+    setPin(digitsOnly);
+    if (errorMessage && lockoutSecondsLeft === 0) {
+      setErrorMessage(null);
+    }
+    if (
+      digitsOnly.length === 6 &&
+      previousLength < 6 &&
+      !submittingRef.current &&
+      lockoutSecondsLeft === 0
+    ) {
+      void submitPin(digitsOnly);
+    }
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    await submitPin(pin);
   };
 
   if (bootState.status === 'checking') {
@@ -244,8 +270,8 @@ function AdminLoginView({ slug }: AdminLoginViewProps) {
     <div className="flex min-h-dvh flex-col bg-stone-50 text-stone-900">
       <div className="h-[3px] w-full" style={{ backgroundColor: accentColor }} aria-hidden="true" />
 
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-8">
-        <section className="surface-card-elevated rounded-3xl p-6">
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-start px-4 pt-5 pb-8 sm:justify-center sm:py-8">
+        <section className="surface-card-elevated rounded-3xl p-5 sm:p-6">
           <div className="flex flex-col items-center text-center">
             {showLogo && vendor?.logo_url ? (
               <img
@@ -349,7 +375,13 @@ function AdminLoginView({ slug }: AdminLoginViewProps) {
                   disabled={isSubmitting || isLockedOut}
                   value={pin}
                   onChange={(event) => handlePinChange(event.target.value)}
-                  onFocus={() => setIsInputFocused(true)}
+                  onFocus={(event) => {
+                    setIsInputFocused(true);
+                    clampCaretToEnd(event.currentTarget);
+                  }}
+                  onClick={(event) => clampCaretToEnd(event.currentTarget)}
+                  onKeyUp={(event) => clampCaretToEnd(event.currentTarget)}
+                  onSelect={(event) => clampCaretToEnd(event.currentTarget)}
                   onBlur={() => setIsInputFocused(false)}
                   aria-label="6-digit store admin PIN"
                   aria-invalid={Boolean(errorMessage)}
@@ -430,9 +462,9 @@ function AdminLoginView({ slug }: AdminLoginViewProps) {
             <Link
               id="admin-login-back-storefront"
               to={`/${encodeURIComponent(slug)}`}
-              className="focus-ring inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-xs font-semibold text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-950"
+              className="focus-ring inline-flex max-w-full min-h-11 items-center justify-center rounded-xl px-3 text-xs font-semibold text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-950"
             >
-              ← Back to {storeName} Storefront
+              <span className="truncate">← Back to {storeName} Storefront</span>
             </Link>
           </div>
         </section>
