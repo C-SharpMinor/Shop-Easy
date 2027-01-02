@@ -139,12 +139,29 @@ const VENDOR_ANSWERS = [
   },
 ] as const;
 
+function buildInitialQuantities(): Record<NicheSample['id'], number[]> {
+  return {
+    perfumes: NICHE_SAMPLES[0].items.map((item) => item.qty),
+    cakes: NICHE_SAMPLES[1].items.map((item) => item.qty),
+    skincare: NICHE_SAMPLES[2].items.map((item) => item.qty),
+    fashion: NICHE_SAMPLES[3].items.map((item) => item.qty),
+  };
+}
+
 export function LandingPage() {
   const [activeNicheId, setActiveNicheId] = useState<NicheSample['id']>('perfumes');
   const [fulfillmentMode, setFulfillmentMode] = useState<'delivery' | 'pickup'>('delivery');
+  const [quantitiesByNiche, setQuantitiesByNiche] =
+    useState<Record<NicheSample['id'], number[]>>(buildInitialQuantities);
 
   const sample = NICHE_SAMPLES.find((entry) => entry.id === activeNicheId) ?? NICHE_SAMPLES[0];
-  const activeItems = sample.items.filter((item) => item.inStock && item.qty > 0);
+  const currentQuantities = quantitiesByNiche[sample.id];
+  const hydratedItems = sample.items.map((item, index) => ({
+    ...item,
+    qty: item.inStock ? (currentQuantities[index] ?? item.qty) : 0,
+  }));
+  const activeItems = hydratedItems.filter((item) => item.inStock && item.qty > 0);
+  const totalUnitCount = activeItems.reduce((sum, item) => sum + item.qty, 0);
   const subtotal = activeItems.reduce((sum, item) => sum + item.priceNgn * item.qty, 0);
   const deliveryFee = fulfillmentMode === 'delivery' ? sample.deliveryFeeNgn : 0;
   const grandTotal = subtotal + deliveryFee;
@@ -152,6 +169,27 @@ export function LandingPage() {
   const adminCtaLabel = hideDemoPin
     ? 'Preview Vendor Admin'
     : 'Preview Vendor Admin — PIN: 123456';
+
+  function updateItemQty(itemIndex: number, nextQty: number) {
+    const clamped = Math.max(0, Math.min(9, nextQty));
+    setQuantitiesByNiche((prev) => {
+      const currentList = [...prev[sample.id]];
+      const item = sample.items[itemIndex];
+      if (!item || !item.inStock) return prev;
+
+      const nextList = currentList.map((qty, idx) => (idx === itemIndex ? clamped : qty));
+      const nextActiveUnits = nextList.reduce(
+        (sum, qty, idx) => (sample.items[idx]?.inStock ? sum + qty : sum),
+        0,
+      );
+      if (nextActiveUnits < 1) return prev;
+
+      return {
+        ...prev,
+        [sample.id]: nextList,
+      };
+    });
+  }
 
   return (
     <div className="min-h-dvh bg-[#fafaf8] text-[#141413]">
@@ -198,41 +236,50 @@ export function LandingPage() {
       <main>
         {/* Hero + Interactive Live Order Artifact */}
         <section className="border-b border-[#e6e4df]">
-          <div className="mx-auto max-w-6xl px-4 pt-8 pb-12 sm:px-6 sm:pt-12 sm:pb-16 lg:grid lg:grid-cols-12 lg:items-center lg:gap-12 lg:px-8 lg:py-16">
+          <div className="mx-auto max-w-6xl px-4 pt-8 pb-12 sm:px-6 sm:pt-12 sm:pb-16 lg:grid lg:grid-cols-12 lg:items-center lg:gap-12 lg:px-8 lg:py-11">
             {/* Left Editorial Pitch */}
             <div className="lg:col-span-6">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#0b6e4f]/20 bg-[#ecf7f2] px-3 py-1.5 text-xs font-semibold text-[#08523b]">
-                <span className="h-2 w-2 rounded-full bg-[#0b6e4f]" aria-hidden="true" />
-                <span>For Nigerian Instagram &amp; WhatsApp Vendors</span>
-              </div>
-
-              <h1 className="font-display mt-5 text-[2.1rem] leading-[1.08] font-extrabold tracking-[-0.035em] text-[#141413] sm:text-5xl lg:text-[3.25rem]">
+              <h1 className="font-display text-[2.375rem] leading-[1.03] font-extrabold tracking-[-0.04em] text-balance text-[#141413] sm:text-[3.35rem] lg:text-[3.85rem]">
                 Turn &ldquo;DM for price&rdquo; into totaled orders inside your WhatsApp.
               </h1>
 
-              <p className="mt-4 max-w-[52ch] text-[15.5px] leading-[1.6] text-[#4a4945] sm:text-lg">
-                Give buyers one fast price-sheet link where they check live stock, add their
-                delivery zone, and send a clean, itemized Naira invoice straight to your chat—with
-                zero payment gateway fees.
+              <p className="mt-5 max-w-[48ch] text-base leading-[1.58] text-[#4a4945] sm:text-[17px]">
+                Give Nigerian Instagram and WhatsApp buyers one fast price-sheet link where they
+                check live stock, add their delivery zone, and send a clean, itemized Naira invoice
+                straight to your chat—with zero payment gateway fees.
               </p>
 
               {/* Primary & Secondary Demo CTAs */}
-              <div className="mt-7 flex flex-col gap-2.5 sm:max-w-md">
+              <div className="mt-7 flex flex-col gap-3 sm:max-w-md">
                 <Link
                   id="cta-open-demo-store"
                   to="/demo-scents"
-                  className="focus-ring inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0b6e4f] px-5 text-sm font-bold text-white shadow-xs transition-colors hover:bg-[#08583f] active:scale-[0.99]"
+                  className="focus-ring inline-flex min-h-13 w-full items-center justify-center gap-2.5 rounded-xl bg-[#0b6e4f] px-5 text-[15px] font-bold text-white transition-colors hover:bg-[#08583f] active:scale-[0.99]"
                 >
                   <span>Try the Live Demo Store</span>
+                  <svg
+                    className="h-4 w-4 shrink-0"
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M4.5 10h11m0 0-4-4m4 4-4 4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
                 </Link>
 
                 <Link
                   id="cta-vendor-admin"
                   to="/demo-scents/admin/login"
-                  className="focus-ring inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#d6d3cb] bg-white px-4 text-[13.5px] font-semibold whitespace-nowrap text-[#141413] shadow-[0_1px_2px_rgb(20_20_19/0.04)] transition-colors hover:border-[#b8b4aa] hover:bg-[#f5f3ee] active:scale-[0.99] sm:text-sm"
+                  className="focus-ring inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#c9c5bc] bg-white px-4 text-[13.5px] font-semibold whitespace-nowrap text-[#141413] shadow-[0_1px_2px_rgb(20_20_19/0.04)] transition-colors hover:border-[#141413] hover:bg-[#f2f0eb] active:scale-[0.99] sm:text-sm"
                 >
                   <svg
-                    className="h-4 w-4 shrink-0 text-[#63615c]"
+                    className="h-4 w-4 shrink-0 text-[#4a4945]"
                     viewBox="0 0 20 20"
                     fill="none"
                     stroke="currentColor"
@@ -246,37 +293,49 @@ export function LandingPage() {
                 </Link>
               </div>
 
-              {/* Structural Value Strip (Table-ledger geometry, no decorative chrome) */}
-              <dl className="mt-8 grid grid-cols-3 divide-x divide-[#e6e4df] rounded-2xl border border-[#e6e4df] bg-white">
-                <div className="px-3 py-3 sm:px-4">
-                  <dt className="text-[11px] font-medium text-[#63615c]">Gateway fees</dt>
-                  <dd className="font-price mt-0.5 text-base font-extrabold tracking-tight text-[#141413] sm:text-lg">
+              {/* Ruled Editorial Ledger Strip (quiet unboxed table rhythm) */}
+              <dl className="mt-8 grid grid-cols-3 divide-x divide-[#dedbd4] border-y border-[#dedbd4] py-3.5 sm:max-w-md">
+                <div className="pr-3">
+                  <dt className="text-[11px] font-semibold text-[#63615c]">Gateway fees</dt>
+                  <dd className="font-price mt-0.5 text-lg font-extrabold tracking-[-0.02em] text-[#141413] sm:text-xl">
                     {formatNaira(0)}
                   </dd>
                 </div>
-                <div className="px-3 py-3 sm:px-4">
-                  <dt className="text-[11px] font-medium text-[#63615c]">Store setup</dt>
-                  <dd className="font-price mt-0.5 text-base font-extrabold tracking-tight text-[#141413] sm:text-lg">
+                <div className="px-3">
+                  <dt className="text-[11px] font-semibold text-[#63615c]">Store setup</dt>
+                  <dd className="font-price mt-0.5 text-lg font-extrabold tracking-[-0.02em] text-[#141413] sm:text-xl">
                     24 hours
                   </dd>
                 </div>
-                <div className="px-3 py-3 sm:px-4">
-                  <dt className="text-[11px] font-medium text-[#63615c]">Price updates</dt>
-                  <dd className="font-price mt-0.5 text-base font-extrabold tracking-tight text-[#141413] sm:text-lg">
+                <div className="pl-3">
+                  <dt className="text-[11px] font-semibold text-[#63615c]">Price updates</dt>
+                  <dd className="font-price mt-0.5 text-lg font-extrabold tracking-[-0.02em] text-[#141413] sm:text-xl">
                     1-tap PIN
                   </dd>
                 </div>
               </dl>
             </div>
 
-            {/* Right Memorable Centerpiece: Interactive Live Price Sheet -> WhatsApp Slip */}
-            <div className="mt-10 lg:col-span-6 lg:mt-0">
-              <div className="rounded-3xl border border-[#dedbd4] bg-[#f2f0eb] p-3 sm:p-4">
-                {/* Niche Switcher */}
+            {/* Right Memorable Centerpiece: High-Contrast Live Price-Sheet Ledger -> WhatsApp Slip */}
+            <div className="mt-9 lg:col-span-6 lg:mt-0">
+              <div
+                id="landing-live-ledger"
+                className="rounded-3xl bg-[#141413] p-3.5 text-white shadow-[0_4px_12px_-2px_rgb(12_10_9/0.06),0_1px_3px_rgb(12_10_9/0.04)] sm:p-4"
+              >
+                {/* Chassis Header + Niche Switcher */}
+                <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-2.5">
+                  <span className="font-display text-xs font-extrabold tracking-[-0.01em] text-white">
+                    Interactive Live Price Sheet
+                  </span>
+                  <span className="text-[11px] font-medium text-[#c9c6be]">
+                    Tap + / &minus; to test WhatsApp total
+                  </span>
+                </div>
+
                 <div
                   role="tablist"
                   aria-label="Preview ShopEasy across Nigerian store types"
-                  className="grid grid-cols-4 gap-1.5"
+                  className="grid grid-cols-4 gap-2"
                 >
                   {NICHE_SAMPLES.map((niche) => {
                     const selected = niche.id === sample.id;
@@ -290,8 +349,8 @@ export function LandingPage() {
                         onClick={() => setActiveNicheId(niche.id)}
                         className={`focus-ring flex min-h-11 items-center justify-center rounded-xl px-2 text-xs font-bold transition-colors ${
                           selected
-                            ? 'bg-[#141413] text-white shadow-xs'
-                            : 'bg-white/80 text-[#4a4945] hover:bg-white hover:text-[#141413]'
+                            ? 'bg-[#fafaf8] text-[#141413]'
+                            : 'bg-white/10 text-[#e6e4df] hover:bg-white/16 hover:text-white'
                         }`}
                       >
                         {niche.label}
@@ -300,65 +359,118 @@ export function LandingPage() {
                   })}
                 </div>
 
-                {/* Mini Price-Sheet Card */}
-                <div className="mt-3 overflow-hidden rounded-2xl border border-[#e2dfd8] bg-white shadow-[0_1px_2px_rgb(20_20_19/0.04)]">
-                  <div className="flex items-center justify-between gap-2 border-b border-[#efede8] bg-[#fafaf8] px-3.5 py-2.5">
+                {/* Sheet 1: Crisp White Buyer Price Sheet */}
+                <div className="mt-3 overflow-hidden rounded-2xl border border-white/10 bg-white text-[#141413]">
+                  <div className="flex items-center justify-between gap-2 border-b border-[#e6e4df] bg-[#fafaf8] px-3.5 py-2.5 sm:px-4">
                     <div className="min-w-0">
-                      <p className="font-display truncate text-xs font-extrabold text-[#141413]">
+                      <p className="font-display truncate text-[13px] font-extrabold tracking-[-0.015em] text-[#141413]">
                         {sample.storeName}
                       </p>
                       <p className="truncate font-mono text-[11px] text-[#63615c]">
                         {sample.slugPreview}
                       </p>
                     </div>
-                    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#0b6e4f]/20 bg-[#ecf7f2] px-2.5 py-0.5 text-[11px] font-semibold text-[#08523b]">
+                    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#0b6e4f]/25 bg-[#ecf7f2] px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap text-[#08523b]">
                       <span className="h-1.5 w-1.5 rounded-full bg-[#0b6e4f]" aria-hidden="true" />
                       Live stock
                     </span>
                   </div>
 
-                  <ul className="divide-y divide-[#f2f0eb] px-3.5">
-                    {sample.items.map((item) => (
-                      <li
-                        key={item.name}
-                        className="flex items-center justify-between gap-3 py-2.5 text-xs"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <p
-                            className={`truncate font-semibold ${
-                              item.inStock ? 'text-[#141413]' : 'text-[#78756f] line-through'
-                            }`}
-                          >
-                            {item.name}
-                          </p>
-                          <p className="text-[11px] text-[#63615c]">{item.detail}</p>
-                        </div>
+                  <ul className="divide-y divide-[#e6e4df] px-3.5 sm:px-4">
+                    {hydratedItems.map((item, index) => {
+                      const isSoleRemainingUnit =
+                        item.inStock && item.qty === 1 && totalUnitCount === 1;
 
-                        <div className="flex shrink-0 items-center gap-2">
-                          <span
-                            className={`font-price font-bold ${
-                              item.inStock ? 'text-[#141413]' : 'text-[#78756f]'
-                            }`}
-                          >
-                            {formatNaira(item.priceNgn)}
-                          </span>
-                          {item.inStock ? (
-                            <span className="font-price inline-flex min-w-11 items-center justify-center rounded-lg bg-[#141413] px-2 py-1 text-[11px] font-bold text-white">
-                              ×{item.qty}
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center rounded-lg bg-[#f2f0eb] px-2 py-1 text-[10px] font-semibold text-[#63615c]">
-                              Out
-                            </span>
-                          )}
-                        </div>
-                      </li>
-                    ))}
+                      return (
+                        <li
+                          key={item.name}
+                          className="flex items-center justify-between gap-3 py-2.5"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p
+                              className={`line-clamp-2 text-[13px] leading-snug font-bold ${
+                                item.inStock ? 'text-[#141413]' : 'text-[#63615c] line-through'
+                              }`}
+                            >
+                              {item.name}
+                            </p>
+                            <div className="mt-0.5 flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:gap-1.5">
+                              <span
+                                className={`font-price text-[13px] font-extrabold ${
+                                  item.inStock ? 'text-[#0b6e4f]' : 'text-[#63615c]'
+                                }`}
+                              >
+                                {formatNaira(item.priceNgn)}
+                              </span>
+                              <span className="text-[11px] text-[#63615c]">
+                                <span className="hidden sm:inline" aria-hidden="true">
+                                  &middot;{' '}
+                                </span>
+                                {item.detail}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="shrink-0">
+                            {!item.inStock ? (
+                              <span className="inline-flex min-h-11 min-w-[116px] items-center justify-center rounded-xl border border-[#e6e4df] bg-[#f2f0eb] px-3 text-[11px] font-semibold whitespace-nowrap text-[#63615c]">
+                                Sold out
+                              </span>
+                            ) : item.qty === 0 ? (
+                              <button
+                                id={`landing-item-add-${sample.id}-${index}`}
+                                type="button"
+                                onClick={() => updateItemQty(index, 1)}
+                                aria-label={`Add ${item.name} to sample order`}
+                                className="focus-ring inline-flex min-h-11 min-w-[116px] items-center justify-center gap-1.5 rounded-xl border border-[#141413] bg-white px-3 text-xs font-bold text-[#141413] transition-colors hover:bg-[#f2f0eb]"
+                              >
+                                <span>Add</span>
+                                <span aria-hidden="true">+</span>
+                              </button>
+                            ) : (
+                              <div className="inline-flex h-11 min-w-[116px] items-center justify-between overflow-hidden rounded-xl border border-[#dedbd4] bg-[#fafaf8]">
+                                <button
+                                  id={`landing-item-dec-${sample.id}-${index}`}
+                                  type="button"
+                                  disabled={isSoleRemainingUnit}
+                                  onClick={() => updateItemQty(index, item.qty - 1)}
+                                  aria-label={
+                                    isSoleRemainingUnit
+                                      ? 'Keep at least one item in sample order'
+                                      : `Decrease quantity of ${item.name}`
+                                  }
+                                  className="focus-ring flex h-11 w-11 items-center justify-center border-r border-[#e6e4df] text-sm font-bold text-[#141413] transition-colors hover:bg-[#f2f0eb] disabled:cursor-not-allowed disabled:opacity-35"
+                                >
+                                  &minus;
+                                </button>
+                                <span
+                                  aria-live="polite"
+                                  aria-atomic="true"
+                                  className="font-price min-w-7 px-1 text-center text-xs font-extrabold text-[#141413]"
+                                >
+                                  {item.qty}
+                                </span>
+                                <button
+                                  id={`landing-item-inc-${sample.id}-${index}`}
+                                  type="button"
+                                  disabled={item.qty >= 9}
+                                  onClick={() => updateItemQty(index, item.qty + 1)}
+                                  aria-label={`Increase quantity of ${item.name}`}
+                                  className="focus-ring flex h-11 w-11 items-center justify-center bg-[#141413] text-sm font-bold text-white transition-colors hover:bg-[#2d2c29] disabled:cursor-not-allowed disabled:opacity-40"
+                                >
+                                  +
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
                   </ul>
 
                   {/* Interactive Fulfillment Zone Toggle inside Preview */}
-                  <div className="border-t border-[#efede8] bg-[#fafaf8] px-3.5 py-2.5">
-                    <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 sm:gap-2">
+                  <div className="border-t border-[#e6e4df] bg-[#fafaf8] px-3.5 py-2.5 sm:px-4">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <button
                         id="landing-preview-delivery"
                         type="button"
@@ -366,8 +478,8 @@ export function LandingPage() {
                         onClick={() => setFulfillmentMode('delivery')}
                         className={`focus-ring flex min-h-11 items-center justify-between gap-2 rounded-xl border px-3 text-left text-xs font-semibold transition-colors ${
                           fulfillmentMode === 'delivery'
-                            ? 'border-[#141413] bg-white text-[#141413] shadow-2xs'
-                            : 'border-[#e2dfd8] bg-transparent text-[#63615c] hover:bg-white/70'
+                            ? 'border-[#141413] bg-[#141413] text-white'
+                            : 'border-[#dedbd4] bg-white text-[#4a4945] hover:border-[#141413] hover:text-[#141413]'
                         }`}
                       >
                         <span className="truncate">{sample.deliveryZone}</span>
@@ -383,48 +495,76 @@ export function LandingPage() {
                         onClick={() => setFulfillmentMode('pickup')}
                         className={`focus-ring flex min-h-11 items-center justify-between gap-2 rounded-xl border px-3 text-left text-xs font-semibold transition-colors ${
                           fulfillmentMode === 'pickup'
-                            ? 'border-[#141413] bg-white text-[#141413] shadow-2xs'
-                            : 'border-[#e2dfd8] bg-transparent text-[#63615c] hover:bg-white/70'
+                            ? 'border-[#141413] bg-[#141413] text-white'
+                            : 'border-[#dedbd4] bg-white text-[#4a4945] hover:border-[#141413] hover:text-[#141413]'
                         }`}
                       >
                         <span className="truncate">Store Pickup</span>
-                        <span className="shrink-0 font-bold text-[#0b6e4f]">Free</span>
+                        <span
+                          className={`shrink-0 font-bold ${
+                            fulfillmentMode === 'pickup' ? 'text-[#ecf7f2]' : 'text-[#0b6e4f]'
+                          }`}
+                        >
+                          Free
+                        </span>
                       </button>
                     </div>
                   </div>
                 </div>
 
-                {/* Connector Indicator */}
-                <div className="flex items-center justify-center py-2 text-[11px] font-semibold text-[#575550]">
-                  <span>Lands in your WhatsApp pre-totaled</span>
+                {/* Handoff Divider inside Dark Chassis */}
+                <div className="flex items-center justify-between gap-2 px-1 py-2 text-[11px] font-semibold text-[#c9c6be]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <svg
+                      className="h-3.5 w-3.5 shrink-0 text-[#10966b]"
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M8 2.5v11m0 0-3.5-3.5M8 13.5l3.5-3.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                    <span>Lands in your WhatsApp pre-totaled</span>
+                  </span>
+                  <span className="font-price text-white">
+                    {totalUnitCount} {totalUnitCount === 1 ? 'item' : 'items'}
+                  </span>
                 </div>
 
-                {/* Resulting WhatsApp Order Slip */}
+                {/* Sheet 2: Resulting WhatsApp Order Slip */}
                 <div
                   aria-live="polite"
-                  className="rounded-2xl border border-[#0b6e4f]/25 bg-[#ecf7f2] p-3.5 text-xs text-[#112a21]"
+                  className="rounded-2xl border border-[#0b6e4f]/30 bg-[#ecf7f2] p-3.5 text-xs text-[#112a21]"
                 >
                   <div className="flex items-center justify-between gap-2 border-b border-[#0b6e4f]/15 pb-2">
-                    <span className="font-display font-extrabold text-[#08523b]">
+                    <span className="font-display text-[13px] font-extrabold tracking-[-0.015em] text-[#08523b]">
                       WhatsApp Order ({sample.orderCode})
                     </span>
-                    <span className="font-price rounded-md bg-white/85 px-2 py-0.5 text-[11px] font-bold text-[#08523b]">
+                    <span className="font-price rounded-md bg-white/90 px-2 py-0.5 text-[11px] font-bold text-[#08523b]">
                       {sample.buyerName}
                     </span>
                   </div>
 
-                  <div className="mt-2.5 space-y-1 text-[12px] leading-relaxed">
+                  <div className="mt-2.5 space-y-1 text-[12.5px] leading-snug">
                     {activeItems.map((item) => (
-                      <div key={item.name} className="flex items-baseline justify-between gap-2">
-                        <span className="min-w-0 truncate">
-                          <span className="font-price font-semibold">{item.qty}×</span> {item.name}
+                      <div key={item.name} className="flex items-baseline justify-between gap-3">
+                        <span className="min-w-0 truncate font-medium">
+                          <span className="font-price font-extrabold text-[#08523b]">
+                            {item.qty}&times;
+                          </span>{' '}
+                          {item.name}
                         </span>
-                        <span className="font-price shrink-0 font-semibold">
+                        <span className="font-price shrink-0 font-bold text-[#112a21]">
                           {formatNaira(item.priceNgn * item.qty)}
                         </span>
                       </div>
                     ))}
-                    <div className="flex items-baseline justify-between gap-2 text-[#2d5446]">
+                    <div className="flex items-baseline justify-between gap-3 text-[#2d5446]">
                       <span className="truncate">
                         {fulfillmentMode === 'delivery'
                           ? `Delivery (${sample.deliveryZone})`
@@ -440,9 +580,11 @@ export function LandingPage() {
                     Note: &ldquo;{sample.note}&rdquo;
                   </p>
 
-                  <div className="mt-2 flex items-center justify-between border-t border-[#0b6e4f]/15 pt-2">
-                    <span className="text-xs font-bold text-[#08523b]">Total</span>
-                    <span className="font-price shrink-0 text-sm font-extrabold text-[#08523b]">
+                  <div className="mt-2.5 flex items-baseline justify-between border-t border-[#0b6e4f]/20 pt-2">
+                    <span className="text-xs font-extrabold tracking-[-0.01em] text-[#08523b]">
+                      Total Due
+                    </span>
+                    <span className="font-price shrink-0 text-lg font-extrabold tracking-[-0.025em] text-[#08523b] sm:text-xl">
                       {formatNaira(grandTotal)}
                     </span>
                   </div>

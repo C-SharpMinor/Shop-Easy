@@ -1,10 +1,12 @@
 import dotenv from 'dotenv';
-import { vendorSeedSchema } from '../schemas/seedVendorSchemas.js';
+import { createVendorSeedSchema } from '../schemas/seedVendorSchemas.js';
 import { formatOutreachSummary, seedVendorRecord } from '../services/vendorSeederService.js';
 
 dotenv.config();
 
-const DEMO_STORE_SEED = vendorSeedSchema.parse({
+const demoVendorSeedSchema = createVendorSeedSchema({ allowWeakPin: true });
+
+const DEMO_STORE_SEED = demoVendorSeedSchema.parse({
   slug: 'demo-scents',
   name: 'Velour Scents Lagos',
   whatsapp_number: '2348091234567',

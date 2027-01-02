@@ -1,4 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
+import { env } from '../config/env.js';
+import { normalizeIpToken, resolveRequestIps } from '../lib/clientIp.js';
 import { HttpError } from './errorHandler.js';
 
 export interface RateLimitWindowRecord {
@@ -152,7 +154,7 @@ export class MemoryRateLimiter {
 }
 
 export function normalizeClientIp(ip: string | undefined): string {
-  return (ip || 'unknown').trim().toLowerCase();
+  return normalizeIpToken(ip);
 }
 
 export function formatRetryAfterMessage(retryAfterSeconds: number, actionLabel: string): string {
@@ -165,21 +167,26 @@ export function formatRetryAfterMessage(retryAfterSeconds: number, actionLabel: 
 
 export interface RateLimitRule {
   limiter: MemoryRateLimiter;
-  keyFn: (req: Request, res: Response) => string;
+  keyFn: (req: Request, res: Response) => string | null;
   actionLabel: string;
 }
 
 /**
  * Checks all configured rate-limit buckets before consuming any, so a rejected
- * request does not unfairly inflate secondary buckets.
+ * request does not unfairly inflate secondary buckets. Rules returning `null`
+ * keys are skipped (e.g. when `peerIp === clientIp`).
  */
 export function createMultiBucketRateLimitMiddleware(rules: RateLimitRule[]) {
   return function rateLimitMiddleware(req: Request, res: Response, next: NextFunction): void {
     const now = Date.now();
-    const resolvedKeys = rules.map((rule) => ({
-      rule,
-      key: rule.keyFn(req, res),
-    }));
+    const resolvedKeys: Array<{ rule: RateLimitRule; key: string }> = [];
+
+    for (const rule of rules) {
+      const key = rule.keyFn(req, res);
+      if (key) {
+        resolvedKeys.push({ rule, key });
+      }
+    }
 
     for (const { rule, key } of resolvedKeys) {
       const status = rule.limiter.peek(key, now);
@@ -205,55 +212,139 @@ export function createMultiBucketRateLimitMiddleware(rules: RateLimitRule[]) {
   };
 }
 
+function getIps(req: Request) {
+  return resolveRequestIps(req, env.NODE_ENV === 'production');
+}
+
+function getNormalizedSlugParam(req: Request): string {
+  return String(req.params.slug ?? '')
+    .trim()
+    .toLowerCase()
+    .slice(0, 80);
+}
+
 // Preconfigured application rate limiters
-const publicStoreIpLimiter = new MemoryRateLimiter({
+const healthIpLimiter = new MemoryRateLimiter({
+  maxRequests: 60,
+  windowMs: 60 * 1000,
+});
+
+const publicStoreClientIpLimiter = new MemoryRateLimiter({
   maxRequests: 120,
   windowMs: 60 * 1000,
 });
 
-const publicOrderIpLimiter = new MemoryRateLimiter({
-  maxRequests: 10,
+const publicStorePeerIpLimiter = new MemoryRateLimiter({
+  maxRequests: 450,
+  windowMs: 60 * 1000,
+});
+
+const publicOrderClientIpLimiter = new MemoryRateLimiter({
+  maxRequests: 12,
   windowMs: 15 * 60 * 1000,
 });
 
-const publicOrderSlugLimiter = new MemoryRateLimiter({
-  maxRequests: 40,
+const publicOrderPeerIpLimiter = new MemoryRateLimiter({
+  maxRequests: 45,
   windowMs: 15 * 60 * 1000,
 });
 
-const adminUploadVendorLimiter = new MemoryRateLimiter({
-  maxRequests: 25,
+const publicOrderValidSlugLimiter = new MemoryRateLimiter({
+  maxRequests: 120,
+  windowMs: 15 * 60 * 1000,
+});
+
+const adminUploadShortBurstLimiter = new MemoryRateLimiter({
+  maxRequests: 15,
   windowMs: 10 * 60 * 1000,
 });
 
+const adminUploadHourlyLimiter = new MemoryRateLimiter({
+  maxRequests: 40,
+  windowMs: 60 * 60 * 1000,
+});
+
+export const healthCheckRateLimit = createMultiBucketRateLimitMiddleware([
+  {
+    limiter: healthIpLimiter,
+    keyFn: (req) => `health:peer:${getIps(req).peerIp}`,
+    actionLabel: 'health check requests',
+  },
+]);
+
 export const publicStoreReadRateLimit = createMultiBucketRateLimitMiddleware([
   {
-    limiter: publicStoreIpLimiter,
-    keyFn: (req) => `store:ip:${normalizeClientIp(req.ip)}`,
+    limiter: publicStoreClientIpLimiter,
+    keyFn: (req) => `store:client:${getIps(req).clientIp}`,
+    actionLabel: 'storefront requests',
+  },
+  {
+    limiter: publicStorePeerIpLimiter,
+    keyFn: (req) => {
+      const { clientIp, peerIp } = getIps(req);
+      return peerIp !== clientIp ? `store:peer:${peerIp}` : null;
+    },
     actionLabel: 'storefront requests',
   },
 ]);
 
+/**
+ * Per-IP pre-validation guard on `POST /api/stores/:slug/orders`.
+ * Scoped per `(ip, slug)` so traffic on one vendor store never starves other
+ * stores, and paired with an outer `peerIp` cap to bound direct-to-origin XFF spoofing.
+ */
 export const publicOrderCreateRateLimit = createMultiBucketRateLimitMiddleware([
   {
-    limiter: publicOrderIpLimiter,
-    keyFn: (req) => `order:ip:${normalizeClientIp(req.ip)}`,
+    limiter: publicOrderClientIpLimiter,
+    keyFn: (req) => `order:client:${getIps(req).clientIp}:${getNormalizedSlugParam(req)}`,
     actionLabel: 'order attempts from this device',
   },
   {
-    limiter: publicOrderSlugLimiter,
-    keyFn: (req) => `order:slug:${String(req.params.slug ?? '').trim().toLowerCase()}`,
-    actionLabel: 'orders to this store right now',
+    limiter: publicOrderPeerIpLimiter,
+    keyFn: (req) => {
+      const { clientIp, peerIp } = getIps(req);
+      return peerIp !== clientIp
+        ? `order:peer:${peerIp}:${getNormalizedSlugParam(req)}`
+        : null;
+    },
+    actionLabel: 'order attempts',
   },
 ]);
 
+/**
+ * Consumes a per-store order slot ONLY after the request payload has passed
+ * Zod schema validation, preventing malformed `{}` spam from exhausting a
+ * vendor's store-wide checkout quota during an Instagram/WhatsApp drop.
+ */
+export function enforceValidStoreOrderRateLimit(slug: string, res: Response): void {
+  const key = `order:valid-slug:${slug.trim().toLowerCase()}`;
+  const status = publicOrderValidSlugLimiter.consume(key);
+  if (!status.allowed) {
+    res.setHeader('Retry-After', String(status.retryAfterSeconds));
+    throw new HttpError(
+      429,
+      formatRetryAfterMessage(status.retryAfterSeconds, 'orders to this store right now'),
+      undefined,
+      'RATE_LIMITED',
+    );
+  }
+}
+
 export const adminImageUploadRateLimit = createMultiBucketRateLimitMiddleware([
   {
-    limiter: adminUploadVendorLimiter,
+    limiter: adminUploadShortBurstLimiter,
     keyFn: (req, res) => {
       const vendor = res.locals.adminVendor as { id?: string } | undefined;
-      return `upload:vendor:${vendor?.id || normalizeClientIp(req.ip)}`;
+      return `upload:10m:vendor:${vendor?.id || getIps(req).clientIp}`;
     },
     actionLabel: 'image uploads',
+  },
+  {
+    limiter: adminUploadHourlyLimiter,
+    keyFn: (req, res) => {
+      const vendor = res.locals.adminVendor as { id?: string } | undefined;
+      return `upload:1h:vendor:${vendor?.id || getIps(req).clientIp}`;
+    },
+    actionLabel: 'hourly image uploads for this store',
   },
 ]);

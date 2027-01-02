@@ -5,15 +5,12 @@ export function StorefrontSkeleton() {
     <div className="min-h-dvh bg-stone-50" aria-busy="true" aria-label="Loading storefront">
       <div className="border-b border-stone-200/85 bg-white">
         <div className="h-[3px] w-full bg-stone-200" />
-        <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 py-3.5">
-          <div className="flex items-center gap-3">
-            <div className="h-11 w-11 animate-pulse rounded-xl bg-stone-200" />
-            <div className="space-y-2">
-              <div className="h-4 w-36 animate-pulse rounded bg-stone-200" />
-              <div className="h-3 w-24 animate-pulse rounded bg-stone-100" />
-            </div>
+        <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-3.5">
+          <div className="h-11 w-11 animate-pulse rounded-xl bg-stone-200" />
+          <div className="space-y-2">
+            <div className="h-4 w-44 animate-pulse rounded bg-stone-200" />
+            <div className="h-3 w-24 animate-pulse rounded bg-stone-100" />
           </div>
-          <div className="h-11 w-20 animate-pulse rounded-xl bg-stone-100" />
         </div>
       </div>
 

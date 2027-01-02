@@ -12,8 +12,8 @@ export const adminOrderRoutes = Router();
 adminOrderRoutes.get('/:slug/admin/orders', requireVendorAdmin, async (req, res, next) => {
   try {
     const vendor = getAuthenticatedVendor(res);
-    const { status } = orderStatusFilterQuerySchema.parse(req.query);
-    const result = await listVendorOrders(vendor.id, status);
+    const { status, offset } = orderStatusFilterQuerySchema.parse(req.query);
+    const result = await listVendorOrders(vendor.id, status, offset);
     res.json(result);
   } catch (err) {
     next(err);

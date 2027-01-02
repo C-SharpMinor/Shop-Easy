@@ -1,4 +1,8 @@
 import { Router } from 'express';
+import {
+  assertAllowedDemoProductPatch,
+  blockProtectedDemoMutation,
+} from '../middleware/demoStoreGuard.js';
 import { HttpError } from '../middleware/errorHandler.js';
 import { adminImageUploadRateLimit } from '../middleware/rateLimiter.js';
 import { getAuthenticatedVendor, requireVendorAdmin } from '../middleware/requireVendorAdmin.js';
@@ -28,16 +32,21 @@ adminProductRoutes.get('/:slug/admin/products', requireVendorAdmin, async (_req,
   }
 });
 
-adminProductRoutes.post('/:slug/admin/products', requireVendorAdmin, async (req, res, next) => {
-  try {
-    const vendor = getAuthenticatedVendor(res);
-    const body = createProductBodySchema.parse(req.body);
-    const product = await createVendorProduct(vendor.id, body);
-    res.status(201).json({ product });
-  } catch (err) {
-    next(err);
-  }
-});
+adminProductRoutes.post(
+  '/:slug/admin/products',
+  requireVendorAdmin,
+  blockProtectedDemoMutation('Adding new products'),
+  async (req, res, next) => {
+    try {
+      const vendor = getAuthenticatedVendor(res);
+      const body = createProductBodySchema.parse(req.body);
+      const product = await createVendorProduct(vendor.id, body);
+      res.status(201).json({ product });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
 
 adminProductRoutes.patch(
   '/:slug/admin/products/:productId',
@@ -47,6 +56,7 @@ adminProductRoutes.patch(
       const vendor = getAuthenticatedVendor(res);
       const { productId } = productIdParamSchema.parse(req.params);
       const body = updateProductBodySchema.parse(req.body);
+      assertAllowedDemoProductPatch(vendor.slug, body);
       const product = await updateVendorProduct(vendor.id, productId, body);
       res.json({ product });
     } catch (err) {
@@ -58,6 +68,7 @@ adminProductRoutes.patch(
 adminProductRoutes.delete(
   '/:slug/admin/products/:productId',
   requireVendorAdmin,
+  blockProtectedDemoMutation('Deleting catalog products'),
   async (req, res, next) => {
     try {
       const vendor = getAuthenticatedVendor(res);
@@ -73,6 +84,7 @@ adminProductRoutes.delete(
 adminProductRoutes.post(
   '/:slug/admin/upload',
   requireVendorAdmin,
+  blockProtectedDemoMutation('Uploading custom images'),
   adminImageUploadRateLimit,
   uploadSingleImage,
   async (req, res, next) => {

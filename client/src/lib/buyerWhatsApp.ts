@@ -26,7 +26,7 @@ const lagosFullDateFormatter = new Intl.DateTimeFormat('en-NG', {
   timeZone: 'Africa/Lagos',
   day: 'numeric',
   month: 'short',
-  year: 'numeric',
+  year: '2-digit',
 });
 
 function getLagosYmd(date: Date): { year: string; ymd: string } {

@@ -32,22 +32,41 @@ function toLinearChannel(channel255: number): number {
     : ((normalized + 0.055) / 1.055) ** 2.4;
 }
 
+function getRelativeLuminance(hex6: string): number {
+  const r = Number.parseInt(hex6.slice(1, 3), 16);
+  const g = Number.parseInt(hex6.slice(3, 5), 16);
+  const b = Number.parseInt(hex6.slice(5, 7), 16);
+
+  return (
+    0.2126 * toLinearChannel(r) +
+    0.7152 * toLinearChannel(g) +
+    0.0722 * toLinearChannel(b)
+  );
+}
+
+function getContrastRatio(lumA: number, lumB: number): number {
+  const lighter = Math.max(lumA, lumB);
+  const darker = Math.min(lumA, lumB);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+const WHITE_LUMINANCE = 1;
+const DARK_TEXT_HEX = '#111827';
+const DARK_TEXT_LUMINANCE = getRelativeLuminance(DARK_TEXT_HEX);
+
 /**
  * Computes an accessible foreground color (`#ffffff` or `#111827`) for any
- * validated 6-digit hex background using WCAG relative luminance.
+ * validated 6-digit hex background by comparing actual WCAG 2.1 contrast
+ * ratios (crossing over at relative luminance ~0.20).
  */
 export function getContrastTextColor(hexColor: string): '#ffffff' | '#111827' {
   const safeHex = getSafeAccentColor(hexColor);
-  const r = Number.parseInt(safeHex.slice(1, 3), 16);
-  const g = Number.parseInt(safeHex.slice(3, 5), 16);
-  const b = Number.parseInt(safeHex.slice(5, 7), 16);
+  const bgLuminance = getRelativeLuminance(safeHex);
 
-  const luminance =
-    0.2126 * toLinearChannel(r) +
-    0.7152 * toLinearChannel(g) +
-    0.0722 * toLinearChannel(b);
+  const whiteContrast = getContrastRatio(bgLuminance, WHITE_LUMINANCE);
+  const darkContrast = getContrastRatio(bgLuminance, DARK_TEXT_LUMINANCE);
 
-  return luminance > 0.36 ? '#111827' : '#ffffff';
+  return darkContrast >= whiteContrast ? DARK_TEXT_HEX : '#ffffff';
 }
 
 /**

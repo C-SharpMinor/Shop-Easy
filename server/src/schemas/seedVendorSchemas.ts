@@ -9,6 +9,22 @@ import {
 } from './settingsSchemas.js';
 
 const UNSAFE_SCHEME_REGEX = /^[a-z][a-z0-9+.-]+:/i;
+const REPEATED_DIGIT_PIN_REGEX = /^(\d)\1{5}$/;
+const COMMON_WEAK_PINS = new Set([
+  '123456',
+  '654321',
+  '012345',
+  '543210',
+  '123123',
+  '112233',
+  '121212',
+  '000123',
+]);
+
+export function isWeakAdminPin(pin: string): boolean {
+  const trimmed = pin.trim();
+  return REPEATED_DIGIT_PIN_REGEX.test(trimmed) || COMMON_WEAK_PINS.has(trimmed);
+}
 
 /**
  * Returns true if the string is a valid `https://` URL (or `http://localhost` for dev).
@@ -102,86 +118,99 @@ export interface ValidatedVendorSeed {
   products: ValidatedSeedProduct[];
 }
 
-export const vendorSeedSchema = z
-  .object({
-    slug: z
-      .string()
-      .trim()
-      .toLowerCase()
-      .min(2, 'slug must be at least 2 characters')
-      .max(80, 'slug is too long')
-      .regex(/^[a-z0-9-]+$/, 'slug may only contain lowercase letters, numbers, and hyphens'),
-    name: z.string().trim().min(2, 'Store name must be at least 2 characters').max(120),
-    whatsapp_number: z
-      .string()
-      .trim()
-      .transform((value) => normalizeWhatsAppDigits(value))
-      .refine(
-        (digits) => digits.length >= 10 && digits.length <= 15,
-        'whatsapp_number must contain 10–15 digits (e.g. 2348091234567 or 08091234567)',
-      ),
-    admin_pin: z.string().trim().regex(PIN_REGEX, 'admin_pin must be exactly 6 digits'),
-    accent_color: z
-      .string()
-      .trim()
-      .optional()
-      .default('#111827')
-      .refine(
-        (value) => normalizeHexAccentColor(value) !== null,
-        'accent_color must be a valid hex color (e.g. #9a3412)',
-      )
-      .transform((value) => normalizeHexAccentColor(value)!),
-    logo_url: seedImageRefSchema,
-    delivery_zones: z
-      .array(seedDeliveryZoneSchema)
-      .max(30, 'Maximum of 30 delivery zones allowed')
-      .optional()
-      .default([])
-      .refine((zones) => {
-        const seen = new Set<string>();
-        for (const zone of zones) {
-          const normalized = zone.label.toLowerCase();
-          if (seen.has(normalized)) {
-            return false;
+export function createVendorSeedSchema(options?: { allowWeakPin?: boolean }) {
+  const allowWeakPin = Boolean(options?.allowWeakPin);
+
+  return z
+    .object({
+      slug: z
+        .string()
+        .trim()
+        .toLowerCase()
+        .min(2, 'slug must be at least 2 characters')
+        .max(80, 'slug is too long')
+        .regex(/^[a-z0-9-]+$/, 'slug may only contain lowercase letters, numbers, and hyphens'),
+      name: z.string().trim().min(2, 'Store name must be at least 2 characters').max(120),
+      whatsapp_number: z
+        .string()
+        .trim()
+        .transform((value) => normalizeWhatsAppDigits(value))
+        .refine(
+          (digits) => digits.length >= 10 && digits.length <= 15,
+          'whatsapp_number must contain 10–15 digits (e.g. 2348091234567 or 08091234567)',
+        ),
+      admin_pin: z
+        .string()
+        .trim()
+        .regex(PIN_REGEX, 'admin_pin must be exactly 6 digits')
+        .refine(
+          (pin) => allowWeakPin || !isWeakAdminPin(pin),
+          'admin_pin is too easy to guess (avoid repeating digits like 000000 or sequences like 123456)',
+        ),
+      accent_color: z
+        .string()
+        .trim()
+        .optional()
+        .default('#111827')
+        .refine(
+          (value) => normalizeHexAccentColor(value) !== null,
+          'accent_color must be a valid hex color (e.g. #9a3412)',
+        )
+        .transform((value) => normalizeHexAccentColor(value)!),
+      logo_url: seedImageRefSchema,
+      delivery_zones: z
+        .array(seedDeliveryZoneSchema)
+        .max(30, 'Maximum of 30 delivery zones allowed')
+        .optional()
+        .default([])
+        .refine((zones) => {
+          const seen = new Set<string>();
+          for (const zone of zones) {
+            const normalized = zone.label.toLowerCase();
+            if (seen.has(normalized)) {
+              return false;
+            }
+            seen.add(normalized);
           }
-          seen.add(normalized);
-        }
-        return true;
-      }, 'delivery_zones must have unique labels'),
-    bank_details: z.string().trim().max(600).optional().default(''),
-    order_notes_placeholder: z
-      .string()
-      .trim()
-      .max(160)
-      .optional()
-      .transform((value) =>
-        value && value.length > 0 ? value : DEFAULT_ORDER_NOTES_PLACEHOLDER,
-      ),
-    products: z
-      .array(seedProductSchema)
-      .min(1, 'At least one product is required')
-      .max(200, 'Maximum of 200 products per seed file')
-      .refine((products) => {
-        const seen = new Set<string>();
-        for (const product of products) {
-          const normalized = product.name.toLowerCase();
-          if (seen.has(normalized)) {
-            return false;
+          return true;
+        }, 'delivery_zones must have unique labels'),
+      bank_details: z.string().trim().max(600).optional().default(''),
+      order_notes_placeholder: z
+        .string()
+        .trim()
+        .max(160)
+        .optional()
+        .transform((value) =>
+          value && value.length > 0 ? value : DEFAULT_ORDER_NOTES_PLACEHOLDER,
+        ),
+      products: z
+        .array(seedProductSchema)
+        .min(1, 'At least one product is required')
+        .max(200, 'Maximum of 200 products per seed file')
+        .refine((products) => {
+          const seen = new Set<string>();
+          for (const product of products) {
+            const normalized = product.name.toLowerCase();
+            if (seen.has(normalized)) {
+              return false;
+            }
+            seen.add(normalized);
           }
-          seen.add(normalized);
-        }
-        return true;
-      }, 'products must have unique names within a store'),
-  })
-  .transform(
-    (parsed): ValidatedVendorSeed => ({
-      ...parsed,
-      products: parsed.products.map((product, index) => ({
-        ...product,
-        sort_order: product.sort_order ?? index + 1,
-      })),
-    }),
-  );
+          return true;
+        }, 'products must have unique names within a store'),
+    })
+    .transform(
+      (parsed): ValidatedVendorSeed => ({
+        ...parsed,
+        products: parsed.products.map((product, index) => ({
+          ...product,
+          sort_order: product.sort_order ?? index + 1,
+        })),
+      }),
+    );
+}
+
+export const vendorSeedSchema = createVendorSeedSchema();
 
 export const seedFileSchema = z
   .union([vendorSeedSchema, z.array(vendorSeedSchema).min(1).max(50)])

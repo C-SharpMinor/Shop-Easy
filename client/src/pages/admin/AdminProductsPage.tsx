@@ -21,9 +21,15 @@ type LoadState =
 
 type StockFilter = 'all' | 'in_stock' | 'out_of_stock';
 
+interface ToastAction {
+  label: string;
+  onAction: () => void;
+}
+
 interface ToastMessage {
   text: string;
   tone: 'success' | 'error';
+  action?: ToastAction;
 }
 
 function sortProducts(list: Product[]): Product[] {
@@ -49,6 +55,7 @@ export function AdminProductsPage() {
 
   const [togglingIds, setTogglingIds] = useState<Set<string>>(() => new Set());
   const [deletingIds, setDeletingIds] = useState<Set<string>>(() => new Set());
+  const [pinnedToggledIds, setPinnedToggledIds] = useState<Set<string>>(() => new Set());
   const [formModalState, setFormModalState] = useState<
     { open: false } | { open: true; product: Product | null }
   >({ open: false });
@@ -56,17 +63,20 @@ export function AdminProductsPage() {
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
-  const showToast = useCallback((text: string, tone: 'success' | 'error' = 'success') => {
-    setToast({ text, tone });
-    if (toastTimerRef.current !== null) {
-      window.clearTimeout(toastTimerRef.current);
-    }
-    const durationMs = tone === 'error' ? 5500 : 2800;
-    toastTimerRef.current = window.setTimeout(() => {
-      setToast(null);
-      toastTimerRef.current = null;
-    }, durationMs);
-  }, []);
+  const showToast = useCallback(
+    (text: string, tone: 'success' | 'error' = 'success', action?: ToastAction) => {
+      setToast({ text, tone, action });
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      const durationMs = tone === 'error' ? 5500 : action ? 4800 : 2800;
+      toastTimerRef.current = window.setTimeout(() => {
+        setToast(null);
+        toastTimerRef.current = null;
+      }, durationMs);
+    },
+    [],
+  );
 
   useEffect(() => {
     return () => {
@@ -135,11 +145,14 @@ export function AdminProductsPage() {
     const query = searchQuery.trim().toLowerCase();
 
     return products.filter((product) => {
-      if (stockFilter === 'in_stock' && !product.in_stock) {
-        return false;
-      }
-      if (stockFilter === 'out_of_stock' && product.in_stock) {
-        return false;
+      const isPinned = pinnedToggledIds.has(product.id);
+      if (!isPinned) {
+        if (stockFilter === 'in_stock' && !product.in_stock) {
+          return false;
+        }
+        if (stockFilter === 'out_of_stock' && product.in_stock) {
+          return false;
+        }
       }
       if (categoryFilter !== 'All' && product.category.trim() !== categoryFilter) {
         return false;
@@ -152,7 +165,7 @@ export function AdminProductsPage() {
       }
       return true;
     });
-  }, [products, searchQuery, stockFilter, categoryFilter]);
+  }, [products, searchQuery, stockFilter, categoryFilter, pinnedToggledIds]);
 
   const nextDefaultSortOrder = useMemo(() => {
     if (products.length === 0) {
@@ -161,11 +174,10 @@ export function AdminProductsPage() {
     return Math.max(...products.map((item) => item.sort_order)) + 1;
   }, [products]);
 
-  const handleToggleStock = useCallback(
-    async (product: Product) => {
-      const nextInStock = !product.in_stock;
-
+  const applyStockMutation = useCallback(
+    async (product: Product, nextInStock: boolean, undoAction?: ToastAction) => {
       setTogglingIds((prev) => new Set(prev).add(product.id));
+      setPinnedToggledIds((prev) => new Set(prev).add(product.id));
       setProducts((prev) =>
         prev.map((item) => (item.id === product.id ? { ...item, in_stock: nextInStock } : item)),
       );
@@ -181,6 +193,8 @@ export function AdminProductsPage() {
           nextInStock
             ? `${updated.name} is back in stock`
             : `${updated.name} marked out of stock`,
+          'success',
+          undoAction,
         );
       } catch (error: unknown) {
         if (error instanceof ApiError && error.status === 404) {
@@ -210,6 +224,20 @@ export function AdminProductsPage() {
       }
     },
     [vendor.slug, showToast, redirectIfAuthExpired],
+  );
+
+  const handleToggleStock = useCallback(
+    async (product: Product) => {
+      const previousInStock = product.in_stock;
+      const nextInStock = !previousInStock;
+      await applyStockMutation(product, nextInStock, {
+        label: 'Undo',
+        onAction: () => {
+          void applyStockMutation({ ...product, in_stock: nextInStock }, previousInStock);
+        },
+      });
+    },
+    [applyStockMutation],
   );
 
   const handleSavePrice = useCallback(
@@ -354,8 +382,16 @@ export function AdminProductsPage() {
             Price Sheet
           </h1>
           <p className="font-price mt-0.5 text-xs font-medium text-stone-600">
-            {products.length} {products.length === 1 ? 'item' : 'items'} · {inStockCount} in stock
-            {outOfStockCount > 0 ? ` · ${outOfStockCount} out` : ''}
+            <span className="whitespace-nowrap">
+              {products.length} {products.length === 1 ? 'item' : 'items'}
+            </span>{' '}
+            · <span className="whitespace-nowrap">{inStockCount} in stock</span>
+            {outOfStockCount > 0 ? (
+              <>
+                {' '}
+                · <span className="whitespace-nowrap">{outOfStockCount} out</span>
+              </>
+            ) : null}
           </p>
         </div>
 
@@ -398,15 +434,23 @@ export function AdminProductsPage() {
               id="admin-products-search"
               type="search"
               value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
+              onChange={(event) => {
+                setSearchQuery(event.target.value);
+                setPinnedToggledIds(new Set());
+              }}
               placeholder="Search your products..."
               aria-label="Search products"
-              className="input-field h-11 w-full pr-11 pl-10 text-base text-stone-900 sm:text-sm"
+              className={`input-field h-11 w-full pl-10 text-base text-stone-900 sm:text-sm ${
+                searchQuery ? 'pr-11' : 'pr-3.5'
+              }`}
             />
             {searchQuery ? (
               <button
                 type="button"
-                onClick={() => setSearchQuery('')}
+                onClick={() => {
+                  setSearchQuery('');
+                  setPinnedToggledIds(new Set());
+                }}
                 aria-label="Clear search"
                 className="focus-ring absolute top-0 right-0 flex h-11 w-11 items-center justify-center rounded-xl text-stone-500 transition-colors hover:text-stone-800"
               >
@@ -424,70 +468,110 @@ export function AdminProductsPage() {
             ) : null}
           </div>
 
-          <div className="no-scrollbar -mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-0.5">
+          {/* Row 1: Full-width 3-segment Stock Filter (never clips at 375px, composes with Category) */}
+          <div
+            role="group"
+            aria-label="Filter by stock status"
+            className="grid grid-cols-3 gap-1.5 rounded-2xl border border-stone-200/90 bg-stone-100/85 p-1"
+          >
             {(
               [
                 { value: 'all', label: `All (${products.length})` },
                 { value: 'in_stock', label: `In Stock (${inStockCount})` },
-                { value: 'out_of_stock', label: `Out of Stock (${outOfStockCount})` },
+                { value: 'out_of_stock', label: `Out (${outOfStockCount})` },
               ] as const
             ).map((option) => {
-              const active = stockFilter === option.value && categoryFilter === 'All';
+              const active = stockFilter === option.value;
               return (
                 <button
                   key={option.value}
                   id={`admin-stock-filter-${option.value}`}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => {
                     setStockFilter(option.value);
-                    setCategoryFilter('All');
+                    setPinnedToggledIds(new Set());
                   }}
                   style={
                     active
-                      ? { backgroundColor: safeAccent, color: accentText, borderColor: safeAccent }
+                      ? { backgroundColor: safeAccent, color: accentText }
                       : undefined
                   }
-                  className={`font-price focus-ring inline-flex min-h-11 shrink-0 items-center rounded-full border px-3.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+                  className={`font-price focus-ring inline-flex min-h-11 items-center justify-center rounded-xl px-2 text-xs font-semibold whitespace-nowrap transition-colors ${
                     active
                       ? 'shadow-xs ring-1 ring-inset ring-black/8'
-                      : 'border-stone-200 bg-white text-stone-700 shadow-[0_1px_2px_rgb(12_10_9/0.02)] hover:border-stone-300 hover:bg-stone-100/60 hover:text-stone-950'
+                      : 'text-stone-700 hover:bg-white/70 hover:text-stone-950'
                   }`}
                 >
                   {option.label}
                 </button>
               );
             })}
+          </div>
 
-            {categories.length > 0 ? (
-              <span className="h-5 w-px shrink-0 bg-stone-200" aria-hidden="true" />
-            ) : null}
-
-            {categories.map((cat) => {
-              const active = categoryFilter === cat;
-              return (
+          {/* Row 2: Dedicated Scrollable Category Strip (with right fade cue) */}
+          {categories.length > 0 ? (
+            <div className="relative -mx-4">
+              <div
+                role="group"
+                aria-label="Filter by category"
+                className="no-scrollbar flex items-center gap-2 overflow-x-auto px-4 pr-10 pb-0.5"
+              >
                 <button
-                  key={cat}
+                  id="admin-category-filter-all"
                   type="button"
-                  onClick={() => {
-                    setCategoryFilter(active ? 'All' : cat);
-                    setStockFilter('all');
+                  aria-pressed={categoryFilter === 'All'}
+                  onClick={(event) => {
+                    setCategoryFilter('All');
+                    setPinnedToggledIds(new Set());
+                    event.currentTarget.scrollIntoView({
+                      behavior: 'smooth',
+                      block: 'nearest',
+                      inline: 'center',
+                    });
                   }}
-                  style={
-                    active
-                      ? { backgroundColor: safeAccent, color: accentText, borderColor: safeAccent }
-                      : undefined
-                  }
                   className={`focus-ring inline-flex min-h-11 shrink-0 items-center rounded-full border px-3.5 text-xs font-semibold whitespace-nowrap transition-colors ${
-                    active
-                      ? 'shadow-xs ring-1 ring-inset ring-black/8'
+                    categoryFilter === 'All'
+                      ? 'border-stone-900 bg-stone-900 text-white shadow-xs'
                       : 'border-stone-200 bg-white text-stone-700 shadow-[0_1px_2px_rgb(12_10_9/0.02)] hover:border-stone-300 hover:bg-stone-100/60 hover:text-stone-950'
                   }`}
                 >
-                  {cat}
+                  All Categories
                 </button>
-              );
-            })}
-          </div>
+
+                {categories.map((cat) => {
+                  const active = categoryFilter === cat;
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={(event) => {
+                        setCategoryFilter(active ? 'All' : cat);
+                        setPinnedToggledIds(new Set());
+                        event.currentTarget.scrollIntoView({
+                          behavior: 'smooth',
+                          block: 'nearest',
+                          inline: 'center',
+                        });
+                      }}
+                      className={`focus-ring inline-flex min-h-11 shrink-0 items-center rounded-full border px-3.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+                        active
+                          ? 'border-stone-900 bg-stone-900 text-white shadow-xs'
+                          : 'border-stone-200 bg-white text-stone-700 shadow-[0_1px_2px_rgb(12_10_9/0.02)] hover:border-stone-300 hover:bg-stone-100/60 hover:text-stone-950'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  );
+                })}
+              </div>
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-linear-to-l from-stone-50 to-transparent"
+              />
+            </div>
+          ) : null}
         </section>
       ) : null}
 
@@ -519,6 +603,7 @@ export function AdminProductsPage() {
                 setSearchQuery('');
                 setStockFilter('all');
                 setCategoryFilter('All');
+                setPinnedToggledIds(new Set());
               }}
               className="focus-ring mt-4 inline-flex min-h-11 items-center rounded-xl bg-stone-900 px-4 text-xs font-semibold text-white transition-colors hover:bg-stone-800"
             >
@@ -534,10 +619,11 @@ export function AdminProductsPage() {
               product={product}
               isTogglingStock={togglingIds.has(product.id)}
               isDeleting={deletingIds.has(product.id)}
-              onToggleStock={handleToggleStock}
+              onToggleStock={(item) => {
+                void handleToggleStock(item);
+              }}
               onSavePrice={handleSavePrice}
               onEdit={(item) => setFormModalState({ open: true, product: item })}
-              onDelete={handleDeleteProduct}
             />
           ))}
         </div>
@@ -551,7 +637,11 @@ export function AdminProductsPage() {
           product={formModalState.product}
           existingCategories={categories}
           defaultSortOrder={nextDefaultSortOrder}
+          isDeleting={Boolean(
+            formModalState.product && deletingIds.has(formModalState.product.id),
+          )}
           onSave={handleSaveProductForm}
+          onDelete={handleDeleteProduct}
           onAuthExpired={redirectIfAuthExpired}
           onClose={() => setFormModalState({ open: false })}
         />
@@ -560,20 +650,35 @@ export function AdminProductsPage() {
       {toast ? (
         <div
           role="status"
-          className="animate-sheet-up fixed inset-x-4 bottom-20 z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl px-4 py-1.5 text-xs font-semibold shadow-lg"
+          className="animate-fade-in fixed inset-x-4 top-[4.25rem] z-40 mx-auto flex max-w-md items-center justify-between gap-2 rounded-2xl px-4 py-1.5 text-xs font-semibold shadow-lg"
           style={{
             backgroundColor: toast.tone === 'error' ? '#9f1239' : '#1c1917',
             color: '#ffffff',
           }}
         >
           <span className="min-w-0 flex-1 py-1.5">{toast.text}</span>
-          <button
-            type="button"
-            onClick={() => setToast(null)}
-            className="focus-ring inline-flex min-h-11 shrink-0 items-center rounded-xl px-3 text-xs font-bold text-white/85 transition-colors hover:bg-white/10 hover:text-white"
-          >
-            OK
-          </button>
+          <div className="flex shrink-0 items-center gap-1">
+            {toast.action ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const fn = toast.action?.onAction;
+                  setToast(null);
+                  fn?.();
+                }}
+                className="focus-ring inline-flex min-h-11 items-center rounded-xl bg-white/15 px-3 text-xs font-bold text-white transition-colors hover:bg-white/25"
+              >
+                {toast.action.label}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              className="focus-ring inline-flex min-h-11 items-center rounded-xl px-2.5 text-xs font-bold text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+            >
+              OK
+            </button>
+          </div>
         </div>
       ) : null}
     </div>

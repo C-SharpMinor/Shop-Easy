@@ -49,9 +49,11 @@ export function StorefrontFilters({
               type="search"
               value={searchQuery}
               onChange={(event) => onSearchChange(event.target.value)}
-              placeholder="Search items or categories..."
+              placeholder="Search products..."
               aria-label="Search products"
-              className="input-field h-11 w-full pr-11 pl-10 text-base text-stone-900 sm:text-sm"
+              className={`input-field h-11 w-full pl-10 text-base text-stone-900 sm:text-sm ${
+                searchQuery ? 'pr-11' : 'pr-3'
+              }`}
             />
 
             {searchQuery ? (

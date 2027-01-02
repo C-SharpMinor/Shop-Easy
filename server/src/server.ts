@@ -3,8 +3,10 @@ import cors from 'cors';
 import express from 'express';
 import { env } from './config/env.js';
 import { supabase } from './config/supabase.js';
+import { createProxySecretGuardMiddleware } from './lib/clientIp.js';
 import { createCsrfProtectionMiddleware } from './middleware/csrfProtection.js';
 import { errorHandler, HttpError } from './middleware/errorHandler.js';
+import { healthCheckRateLimit } from './middleware/rateLimiter.js';
 import {
   createSecurityHeadersMiddleware,
   noStoreAdminHeaders,
@@ -15,17 +17,54 @@ import { adminProductRoutes } from './routes/adminProductRoutes.js';
 import { adminSettingsRoutes } from './routes/adminSettingsRoutes.js';
 import { publicStoreRoutes } from './routes/publicStoreRoutes.js';
 
+const HEALTH_CACHE_TTL_MS = 10_000;
+let cachedHealthResult: { ok: boolean; expiresAt: number } | null = null;
+let inflightHealthProbe: Promise<boolean> | null = null;
+
+async function checkDatabaseHealthy(): Promise<boolean> {
+  const now = Date.now();
+  if (cachedHealthResult && cachedHealthResult.expiresAt > now) {
+    return cachedHealthResult.ok;
+  }
+
+  if (inflightHealthProbe) {
+    return inflightHealthProbe;
+  }
+
+  inflightHealthProbe = (async () => {
+    try {
+      const { error } = await supabase.from('vendors').select('id').limit(1);
+      if (error) {
+        console.error('[health] Supabase connectivity check failed:', error);
+        cachedHealthResult = { ok: false, expiresAt: Date.now() + 3_000 };
+        return false;
+      }
+      cachedHealthResult = { ok: true, expiresAt: Date.now() + HEALTH_CACHE_TTL_MS };
+      return true;
+    } catch (err) {
+      console.error('[health] Unexpected health check failure:', err);
+      cachedHealthResult = { ok: false, expiresAt: Date.now() + 3_000 };
+      return false;
+    } finally {
+      inflightHealthProbe = null;
+    }
+  })();
+
+  return inflightHealthProbe;
+}
+
 export const app = express();
 
 app.disable('x-powered-by');
 app.set('trust proxy', env.trustProxy);
 
 app.use(createSecurityHeadersMiddleware(env.NODE_ENV === 'production'));
+app.use(createProxySecretGuardMiddleware(env.proxySharedSecret));
 
 app.use(
   cors({
     origin(origin, callback) {
-      const normalizedOrigin = origin?.trim().replace(/\/+$/, '');
+      const normalizedOrigin = origin?.trim().replace(/\/+$/, '').toLowerCase();
       if (!normalizedOrigin || env.allowedOrigins.includes(normalizedOrigin)) {
         callback(null, true);
         return;
@@ -36,24 +75,17 @@ app.use(
     allowedHeaders: ['Content-Type', 'X-Requested-With'],
   }),
 );
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '100kb' }));
 app.use(cookieParser());
 
-app.get('/api/health', async (_req, res) => {
-  try {
-    const { error } = await supabase.from('vendors').select('id').limit(1);
-
-    if (error) {
-      console.error('[health] Supabase connectivity check failed:', error);
-      res.status(503).json({ ok: false, error: 'Database unavailable' });
-      return;
-    }
-
-    res.json({ ok: true, message: 'ShopEasy API & Supabase connected' });
-  } catch (err) {
-    console.error('[health] Unexpected health check failure:', err);
+app.get('/api/health', healthCheckRateLimit, async (_req, res) => {
+  const healthy = await checkDatabaseHealthy();
+  if (!healthy) {
     res.status(503).json({ ok: false, error: 'Database unavailable' });
+    return;
   }
+
+  res.json({ ok: true, message: 'ShopEasy API & Supabase connected' });
 });
 
 app.use('/api/stores', createCsrfProtectionMiddleware(env.allowedOrigins));

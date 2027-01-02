@@ -29,8 +29,21 @@ function AdminLayoutView({ slug }: AdminLayoutViewProps) {
   );
   const [reloadTick, setReloadTick] = useState(0);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [confirmLogout, setConfirmLogout] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!confirmLogout) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setConfirmLogout(false);
+    }, 4000);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [confirmLogout]);
 
   useEffect(() => {
     if (!slug) {
@@ -104,6 +117,7 @@ function AdminLayoutView({ slug }: AdminLayoutViewProps) {
     if (!slug || isLoggingOut) {
       return;
     }
+    setConfirmLogout(false);
     setIsLoggingOut(true);
     setLogoutError(null);
     try {
@@ -308,24 +322,74 @@ function AdminLayoutView({ slug }: AdminLayoutViewProps) {
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
-            <Link
-              id="admin-header-view-store"
-              to={`/${encodedSlug}`}
-              className="focus-ring inline-flex min-h-11 items-center rounded-xl border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-700 transition-colors hover:border-stone-300 hover:bg-stone-100 hover:text-stone-950"
-            >
-              Store
-            </Link>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {confirmLogout || isLoggingOut ? (
+              <>
+                <button
+                  id="admin-header-logout-confirm"
+                  type="button"
+                  disabled={isLoggingOut}
+                  onClick={() => void handleLogout()}
+                  className="focus-ring inline-flex min-h-11 items-center rounded-xl bg-rose-600 px-3 text-xs font-bold whitespace-nowrap text-white transition-colors hover:bg-rose-700 disabled:opacity-60"
+                >
+                  {isLoggingOut ? 'Signing out...' : 'Sign out'}
+                </button>
+                {!isLoggingOut ? (
+                  <button
+                    id="admin-header-logout-cancel"
+                    type="button"
+                    aria-label="Cancel sign out"
+                    onClick={() => setConfirmLogout(false)}
+                    className="focus-ring flex h-11 w-11 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-950"
+                  >
+                    <svg
+                      className="h-4 w-4"
+                      viewBox="0 0 20 20"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      aria-hidden="true"
+                    >
+                      <path d="M6 6l8 8M14 6l-8 8" strokeLinecap="round" />
+                    </svg>
+                  </button>
+                ) : null}
+              </>
+            ) : (
+              <>
+                <Link
+                  id="admin-header-view-store"
+                  to={`/${encodedSlug}`}
+                  className="focus-ring inline-flex min-h-11 items-center rounded-xl border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-700 transition-colors hover:border-stone-300 hover:bg-stone-100 hover:text-stone-950"
+                >
+                  Store
+                </Link>
 
-            <button
-              id="admin-header-logout"
-              type="button"
-              disabled={isLoggingOut}
-              onClick={handleLogout}
-              className="focus-ring inline-flex min-h-11 items-center rounded-xl border border-stone-200 bg-stone-50 px-3 text-xs font-semibold text-stone-700 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-800 disabled:opacity-50"
-            >
-              {isLoggingOut ? 'Signing out...' : 'Log out'}
-            </button>
+                <button
+                  id="admin-header-logout"
+                  type="button"
+                  aria-label="Log out"
+                  title="Log out"
+                  onClick={() => setConfirmLogout(true)}
+                  className="focus-ring flex h-11 w-11 items-center justify-center rounded-xl border border-stone-200 bg-stone-50 text-stone-600 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-800"
+                >
+                  <svg
+                    className="h-4 w-4"
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.85"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M7.5 3.75H5.25A1.75 1.75 0 0 0 3.5 5.5v9a1.75 1.75 0 0 0 1.75 1.75H7.5M12.75 6.5l3.75 3.5-3.75 3.5M7.75 10h8.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </button>
+              </>
+            )}
           </div>
         </div>
       </header>

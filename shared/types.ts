@@ -91,6 +91,7 @@ export interface AdminOrdersStats {
 export interface AdminOrdersResponse {
   stats: AdminOrdersStats;
   orders: Order[];
+  hasMore?: boolean;
 }
 
 export interface UpdateOrderStatusRequest {

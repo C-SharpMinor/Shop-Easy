@@ -84,6 +84,7 @@ export const ORDER_STATUSES = ['pending', 'paid', 'delivered', 'cancelled'] as c
 
 export const orderStatusFilterQuerySchema = z.object({
   status: z.enum(['all', ...ORDER_STATUSES]).optional().default('all'),
+  offset: z.coerce.number().int().min(0).max(10_000).optional().default(0),
 });
 
 export const orderIdParamSchema = slugParamSchema.extend({

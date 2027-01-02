@@ -9,6 +9,8 @@ dist-ssr/
 !.env.example
 
 # Real vendor prospect seeds containing plaintext PINs & bank details
+server/seeds/*.json
+!server/seeds/sample-vendor.json
 server/seeds/prospects/
 server/seeds/daily-batch/
 server/seeds/private/

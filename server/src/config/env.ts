@@ -12,6 +12,23 @@ if (!process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.SUPABASE_SERIVCE_ROLE_
   );
 }
 
+const isHostedCloudRuntime = Boolean(
+  process.env.RAILWAY_ENVIRONMENT ||
+    process.env.RAILWAY_PROJECT_ID ||
+    process.env.VERCEL ||
+    process.env.RENDER ||
+    process.env.FLY_APP_NAME,
+);
+
+const resolvedRawNodeEnv =
+  process.env.NODE_ENV?.trim() || (isHostedCloudRuntime ? 'production' : 'development');
+
+if (!process.env.NODE_ENV?.trim() && isHostedCloudRuntime) {
+  console.warn(
+    '[env] Hosted cloud environment detected with NODE_ENV unset — defaulting NODE_ENV to "production" for secure cookies, HSTS, and JWT validation.',
+  );
+}
+
 const portSchema = z
   .string()
   .optional()
@@ -39,6 +56,23 @@ function parseTrustProxy(
   throw new Error('TRUST_PROXY must be "true", "false", or a non-negative integer hop count');
 }
 
+function parseProtectedDemoSlugs(
+  raw: string | undefined,
+  nodeEnv: 'development' | 'test' | 'production',
+): string[] {
+  if (raw === undefined) {
+    return nodeEnv === 'production' ? ['demo-scents'] : [];
+  }
+  const trimmed = raw.trim().toLowerCase();
+  if (!trimmed || trimmed === 'none' || trimmed === 'false') {
+    return [];
+  }
+  return trimmed
+    .split(',')
+    .map((slug) => slug.trim().toLowerCase())
+    .filter(Boolean);
+}
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: portSchema,
@@ -51,10 +85,13 @@ const envSchema = z.object({
   JWT_SECRET: z.string().optional(),
   COOKIE_SAME_SITE: z.enum(['lax', 'none']).default('lax'),
   TRUST_PROXY: z.string().optional(),
+  PROXY_SHARED_SECRET: z.string().optional(),
+  PROTECTED_DEMO_SLUGS: z.string().optional(),
 });
 
 const parsed = envSchema.safeParse({
   ...process.env,
+  NODE_ENV: resolvedRawNodeEnv,
   SUPABASE_SERVICE_ROLE_KEY: rawServiceRoleKey,
 });
 
@@ -76,14 +113,29 @@ if (
   );
 }
 
+if (
+  parsed.data.PROXY_SHARED_SECRET &&
+  parsed.data.PROXY_SHARED_SECRET.trim().length > 0 &&
+  parsed.data.PROXY_SHARED_SECRET.trim().length < 16
+) {
+  throw new Error(
+    'Invalid server environment configuration:\n  - PROXY_SHARED_SECRET: must be at least 16 characters when set',
+  );
+}
+
 const normalizedOrigins = parsed.data.CLIENT_URL.split(',')
-  .map((origin) => origin.trim().replace(/\/+$/, ''))
+  .map((origin) => origin.trim().replace(/\/+$/, '').toLowerCase())
   .filter(Boolean);
 
 export const env = {
   ...parsed.data,
   allowedOrigins: normalizedOrigins,
   trustProxy: parseTrustProxy(parsed.data.TRUST_PROXY, parsed.data.NODE_ENV),
+  proxySharedSecret: parsed.data.PROXY_SHARED_SECRET?.trim() || undefined,
+  protectedDemoSlugs: parseProtectedDemoSlugs(
+    parsed.data.PROTECTED_DEMO_SLUGS,
+    parsed.data.NODE_ENV,
+  ),
 };
 
 export function requireJwtSecret(): string {

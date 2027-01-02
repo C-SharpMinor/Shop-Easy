@@ -9,7 +9,18 @@ interface AdminProductRowProps {
   onToggleStock: (product: Product) => void;
   onSavePrice: (product: Product, nextPriceNgn: number) => Promise<void>;
   onEdit: (product: Product) => void;
-  onDelete: (product: Product) => Promise<void>;
+}
+
+function formatGroupedDigits(rawDigits: string): string {
+  const digits = rawDigits.replace(/[^\d]/g, '');
+  if (!digits) {
+    return '';
+  }
+  const parsed = Number.parseInt(digits, 10);
+  if (!Number.isFinite(parsed)) {
+    return digits;
+  }
+  return parsed.toLocaleString('en-NG');
 }
 
 export function AdminProductRow({
@@ -19,14 +30,12 @@ export function AdminProductRow({
   onToggleStock,
   onSavePrice,
   onEdit,
-  onDelete,
 }: AdminProductRowProps) {
   const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
   const [isEditingPrice, setIsEditingPrice] = useState(false);
   const [priceDraft, setPriceDraft] = useState(String(product.price_ngn));
   const [isSavingPrice, setIsSavingPrice] = useState(false);
   const [priceError, setPriceError] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const priceInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -38,9 +47,11 @@ export function AdminProductRow({
   }, [isEditingPrice]);
 
   const showImage = Boolean(product.image_url) && failedImageUrl !== product.image_url;
+  const isRowBusy = isTogglingStock || isSavingPrice || isDeleting;
+  const draftDigits = priceDraft.replace(/[^\d]/g, '');
+  const parsedDraftPrice = draftDigits ? Number.parseInt(draftDigits, 10) : null;
 
   const startPriceEdit = () => {
-    setConfirmDelete(false);
     setPriceDraft(String(product.price_ngn));
     setPriceError(null);
     setIsEditingPrice(true);
@@ -163,7 +174,7 @@ export function AdminProductRow({
           role="switch"
           aria-checked={product.in_stock}
           aria-label={`Mark ${product.name} as ${product.in_stock ? 'out of stock' : 'in stock'}`}
-          disabled={isTogglingStock || isDeleting}
+          disabled={isRowBusy}
           onClick={() => onToggleStock(product)}
           className="group/switch flex min-h-11 shrink-0 items-center pl-2 focus:outline-none disabled:opacity-60"
         >
@@ -199,7 +210,7 @@ export function AdminProductRow({
                   inputMode="numeric"
                   pattern="[0-9]*"
                   disabled={isSavingPrice}
-                  value={priceDraft}
+                  value={formatGroupedDigits(priceDraft)}
                   onChange={(event) => {
                     setPriceDraft(event.target.value.replace(/[^\d]/g, '').slice(0, 9));
                     if (priceError) setPriceError(null);
@@ -239,43 +250,24 @@ export function AdminProductRow({
               <p role="alert" className="text-xs font-medium text-rose-600">
                 {priceError}
               </p>
+            ) : parsedDraftPrice !== null && Number.isFinite(parsedDraftPrice) ? (
+              <p className="font-price text-[11px] font-medium text-stone-500">
+                Live price: <strong className="font-bold text-stone-800">{formatNaira(parsedDraftPrice)}</strong>
+                {parsedDraftPrice !== product.price_ngn
+                  ? ` (was ${formatNaira(product.price_ngn)})`
+                  : ''}
+              </p>
             ) : null}
           </form>
-        ) : confirmDelete ? (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs font-semibold text-rose-800">Delete this product?</p>
-            <div className="flex items-center gap-2">
-              <button
-                id={`admin-delete-cancel-${product.id}`}
-                type="button"
-                disabled={isDeleting}
-                onClick={() => setConfirmDelete(false)}
-                className="focus-ring inline-flex min-h-11 items-center rounded-xl border border-stone-200 bg-white px-3.5 text-xs font-semibold text-stone-700 transition-colors hover:bg-stone-100"
-              >
-                Cancel
-              </button>
-              <button
-                id={`admin-delete-confirm-${product.id}`}
-                type="button"
-                disabled={isDeleting}
-                onClick={() => {
-                  void onDelete(product);
-                }}
-                className="focus-ring inline-flex min-h-11 items-center rounded-xl bg-rose-600 px-3.5 text-xs font-bold text-white transition-colors hover:bg-rose-700 disabled:opacity-60"
-              >
-                {isDeleting ? 'Deleting...' : 'Confirm Delete'}
-              </button>
-            </div>
-          </div>
         ) : (
           <div className="flex items-center justify-between gap-2">
             <button
               id={`admin-price-trigger-${product.id}`}
               type="button"
               onClick={startPriceEdit}
-              disabled={isDeleting}
+              disabled={isRowBusy}
               aria-label={`Edit price for ${product.name}, currently ${formatNaira(product.price_ngn)}`}
-              className="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-200/95 bg-stone-50/90 px-3 text-left transition-colors hover:border-stone-300 hover:bg-stone-100"
+              className="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-200/95 bg-stone-50/90 px-3 text-left transition-colors hover:border-stone-300 hover:bg-stone-100 disabled:opacity-60"
             >
               <span className="font-price text-sm font-extrabold text-stone-950">
                 {formatNaira(product.price_ngn)}
@@ -295,28 +287,15 @@ export function AdminProductRow({
               </svg>
             </button>
 
-            <div className="flex items-center gap-2">
-              <button
-                id={`admin-edit-product-${product.id}`}
-                type="button"
-                disabled={isDeleting}
-                onClick={() => onEdit(product)}
-                className="focus-ring inline-flex min-h-11 items-center rounded-xl border border-stone-200 bg-white px-3.5 text-xs font-semibold text-stone-700 transition-colors hover:bg-stone-100 hover:text-stone-950"
-              >
-                Edit
-              </button>
-
-              <button
-                id={`admin-delete-product-${product.id}`}
-                type="button"
-                disabled={isDeleting}
-                onClick={() => setConfirmDelete(true)}
-                aria-label={`Delete ${product.name}`}
-                className="focus-ring inline-flex min-h-11 items-center rounded-xl border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-600 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
-              >
-                Delete
-              </button>
-            </div>
+            <button
+              id={`admin-edit-product-${product.id}`}
+              type="button"
+              disabled={isRowBusy}
+              onClick={() => onEdit(product)}
+              className="focus-ring inline-flex min-h-11 items-center rounded-xl border border-stone-200 bg-white px-4 text-xs font-semibold text-stone-700 transition-colors hover:bg-stone-100 hover:text-stone-950 disabled:opacity-60"
+            >
+              Edit
+            </button>
           </div>
         )}
       </div>

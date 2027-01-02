@@ -352,10 +352,14 @@ export function fetchAdminOrders(
   slug: string,
   status: OrderStatusFilter = 'all',
   signal?: AbortSignal,
+  offset = 0,
 ): Promise<AdminOrdersResponse> {
-  const query = new URLSearchParams({ status }).toString();
+  const params = new URLSearchParams({ status });
+  if (offset > 0) {
+    params.set('offset', String(offset));
+  }
   return apiFetch<AdminOrdersResponse>(
-    `/api/stores/${encodeURIComponent(slug)}/admin/orders?${query}`,
+    `/api/stores/${encodeURIComponent(slug)}/admin/orders?${params.toString()}`,
     { signal },
   );
 }

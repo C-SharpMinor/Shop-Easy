@@ -45,6 +45,162 @@ export function detectImageFormat(buffer: Buffer): DetectedImageFormat | null {
   return null;
 }
 
+const PNG_STRIP_CHUNKS = new Set(['eXIf', 'tEXt', 'zTXt', 'iTXt', 'tIME']);
+
+function stripJpegMetadata(buffer: Buffer): Buffer {
+  if (buffer.length < 4 || buffer[0] !== 0xff || buffer[1] !== 0xd8) {
+    return buffer;
+  }
+
+  const kept: Buffer[] = [buffer.subarray(0, 2)];
+  let offset = 2;
+  let strippedAny = false;
+
+  while (offset < buffer.length) {
+    if (buffer[offset] !== 0xff) {
+      return buffer;
+    }
+
+    let markerPos = offset + 1;
+    while (markerPos < buffer.length && buffer[markerPos] === 0xff) {
+      markerPos += 1;
+    }
+    if (markerPos >= buffer.length) {
+      return buffer;
+    }
+
+    const marker = buffer[markerPos];
+
+    // Standalone markers without a 2-byte length (TEM 0x01, RST0..RST7 0xD0..0xD7)
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+      kept.push(buffer.subarray(offset, markerPos + 1));
+      offset = markerPos + 1;
+      continue;
+    }
+
+    // SOS (0xDA) or EOI (0xD9): keep remaining compressed entropy-coded scan bytes verbatim
+    if (marker === 0xda || marker === 0xd9) {
+      kept.push(buffer.subarray(offset));
+      return strippedAny ? Buffer.concat(kept) : buffer;
+    }
+
+    if (markerPos + 2 >= buffer.length) {
+      return buffer;
+    }
+
+    const segmentLength = buffer.readUInt16BE(markerPos + 1);
+    if (segmentLength < 2 || markerPos + 1 + segmentLength > buffer.length) {
+      return buffer;
+    }
+
+    const segmentEnd = markerPos + 1 + segmentLength;
+    // Strip APP1 (EXIF / GPS / XMP), APP13 (IPTC / Photoshop), and COM (comments)
+    const shouldStrip = marker === 0xe1 || marker === 0xed || marker === 0xfe;
+    if (shouldStrip) {
+      strippedAny = true;
+    } else {
+      kept.push(buffer.subarray(offset, segmentEnd));
+    }
+
+    offset = segmentEnd;
+  }
+
+  return strippedAny ? Buffer.concat(kept) : buffer;
+}
+
+function stripPngMetadata(buffer: Buffer): Buffer {
+  if (buffer.length < 8) {
+    return buffer;
+  }
+
+  const kept: Buffer[] = [buffer.subarray(0, 8)];
+  let offset = 8;
+  let strippedAny = false;
+
+  while (offset + 12 <= buffer.length) {
+    const dataLength = buffer.readUInt32BE(offset);
+    const totalChunkBytes = 12 + dataLength;
+    if (offset + totalChunkBytes > buffer.length) {
+      return buffer;
+    }
+
+    const chunkType = buffer.subarray(offset + 4, offset + 8).toString('ascii');
+    if (PNG_STRIP_CHUNKS.has(chunkType)) {
+      strippedAny = true;
+    } else {
+      kept.push(buffer.subarray(offset, offset + totalChunkBytes));
+    }
+
+    offset += totalChunkBytes;
+    if (chunkType === 'IEND') {
+      return strippedAny ? Buffer.concat(kept) : buffer;
+    }
+  }
+
+  return buffer;
+}
+
+function stripWebpMetadata(buffer: Buffer): Buffer {
+  if (buffer.length < 12) {
+    return buffer;
+  }
+
+  const chunks: Buffer[] = [];
+  let offset = 12;
+  let strippedAny = false;
+
+  while (offset + 8 <= buffer.length) {
+    const fourCc = buffer.subarray(offset, offset + 4).toString('ascii');
+    const chunkSize = buffer.readUInt32LE(offset + 4);
+    const paddedDataSize = chunkSize + (chunkSize % 2);
+    const chunkEnd = offset + 8 + paddedDataSize;
+
+    if (chunkEnd > buffer.length) {
+      return buffer;
+    }
+
+    if (fourCc === 'EXIF' || fourCc === 'XMP ') {
+      strippedAny = true;
+    } else if (fourCc === 'VP8X' && chunkSize >= 10) {
+      const copy = Buffer.from(buffer.subarray(offset, chunkEnd));
+      // Clear EXIF (bit 3 = 0x08) and XMP (bit 2 = 0x04) feature flags in VP8X
+      copy[8] = copy[8] & ~(0x08 | 0x04);
+      chunks.push(copy);
+    } else {
+      chunks.push(buffer.subarray(offset, chunkEnd));
+    }
+
+    offset = chunkEnd;
+  }
+
+  if (!strippedAny) {
+    return buffer;
+  }
+
+  const bodySize = 4 + chunks.reduce((sum, part) => sum + part.length, 0);
+  const header = Buffer.alloc(12);
+  header.write('RIFF', 0, 'ascii');
+  header.writeUInt32LE(bodySize, 4);
+  header.write('WEBP', 8, 'ascii');
+
+  return Buffer.concat([header, ...chunks]);
+}
+
+/**
+ * Strips camera EXIF (including GPS coordinates), XMP, IPTC, and text comment
+ * metadata chunks from validated JPEG, PNG, and WebP buffers before storage.
+ */
+export function stripImageMetadata(buffer: Buffer, format: DetectedImageFormat): Buffer {
+  switch (format.ext) {
+    case 'jpg':
+      return stripJpegMetadata(buffer);
+    case 'png':
+      return stripPngMetadata(buffer);
+    case 'webp':
+      return stripWebpMetadata(buffer);
+  }
+}
+
 /**
  * Extracts a Supabase Storage object path ONLY when the URL belongs to this
  * project's configured bucket AND lives strictly under `<vendorId>/`.

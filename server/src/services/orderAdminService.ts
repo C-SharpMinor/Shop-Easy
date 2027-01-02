@@ -167,13 +167,15 @@ export async function getVendorOrdersStats(vendorId: string): Promise<AdminOrder
 export async function listVendorOrders(
   vendorId: string,
   statusFilter: OrderStatusFilter,
+  offset = 0,
 ): Promise<AdminOrdersResponse> {
+  const safeOffset = Math.max(0, Math.floor(offset));
   let ordersQuery = supabase
     .from('orders')
     .select(ORDER_COLUMNS)
     .eq('vendor_id', vendorId)
     .order('created_at', { ascending: false })
-    .limit(MAX_ADMIN_ORDERS_LIMIT);
+    .range(safeOffset, safeOffset + MAX_ADMIN_ORDERS_LIMIT);
 
   if (statusFilter !== 'all') {
     ordersQuery = ordersQuery.eq('status', statusFilter);
@@ -191,11 +193,15 @@ export async function listVendorOrders(
     );
   }
 
-  const orders: Order[] = (ordersResult.data ?? []).map((row) =>
+  const rawRows = ordersResult.data ?? [];
+  const hasMore = rawRows.length > MAX_ADMIN_ORDERS_LIMIT;
+  const pageRows = hasMore ? rawRows.slice(0, MAX_ADMIN_ORDERS_LIMIT) : rawRows;
+
+  const orders: Order[] = pageRows.map((row) =>
     mapOrderRow(row as Record<string, unknown>),
   );
 
-  return { stats, orders };
+  return { stats, orders, hasMore };
 }
 
 export async function updateVendorOrderStatus(

@@ -1,6 +1,6 @@
 import { formatNaira } from '@shared/formatNaira';
 import type { CreateProductRequest, Product } from '@shared/types';
-import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from 'react';
+import { type ChangeEvent, type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { uploadAdminImage } from '../../lib/api';
 import { compressProductImage, formatFileSize } from '../../lib/imageCompress';
 import { getContrastTextColor, getSafeAccentColor } from '../../lib/theme';
@@ -11,9 +11,33 @@ interface ProductFormSheetProps {
   product: Product | null;
   existingCategories: string[];
   defaultSortOrder: number;
+  isDeleting?: boolean;
   onSave: (payload: CreateProductRequest, editingProductId: string | null) => Promise<void>;
+  onDelete?: (product: Product) => Promise<void>;
   onAuthExpired?: (error: unknown) => boolean;
   onClose: () => void;
+}
+
+type InvalidFieldKey = 'name' | 'category' | 'price' | 'sortOrder' | 'imageUrl' | null;
+
+const FIELD_ELEMENT_IDS: Record<Exclude<InvalidFieldKey, null>, string> = {
+  name: 'product-name-input',
+  category: 'product-category-input',
+  price: 'product-price-input',
+  sortOrder: 'product-sort-order-input',
+  imageUrl: 'product-image-url-input',
+};
+
+function formatGroupedDigits(rawDigits: string): string {
+  const digits = rawDigits.replace(/[^\d]/g, '');
+  if (!digits) {
+    return '';
+  }
+  const parsed = Number.parseInt(digits, 10);
+  if (!Number.isFinite(parsed)) {
+    return digits;
+  }
+  return parsed.toLocaleString('en-NG');
 }
 
 export function ProductFormSheet({
@@ -22,7 +46,9 @@ export function ProductFormSheet({
   product,
   existingCategories,
   defaultSortOrder,
+  isDeleting = false,
   onSave,
+  onDelete,
   onAuthExpired,
   onClose,
 }: ProductFormSheetProps) {
@@ -42,16 +68,39 @@ export function ProductFormSheet({
   const [isUploading, setIsUploading] = useState(false);
   const [uploadNote, setUploadNote] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [invalidField, setInvalidField] = useState<InvalidFieldKey>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const safeAccent = getSafeAccentColor(accentColor);
   const accentText = getContrastTextColor(safeAccent);
-  const isBusy = isUploading || isSaving;
+  const isBusy = isUploading || isSaving || isDeleting;
+
+  const isDirty = useMemo(() => {
+    const initialName = product?.name ?? '';
+    const initialCategory = product?.category ?? '';
+    const initialPrice = product ? String(product.price_ngn) : '';
+    const initialSort = String(product?.sort_order ?? defaultSortOrder);
+    const initialStock = product?.in_stock ?? true;
+    const initialImage = product?.image_url ?? '';
+
+    return (
+      name.trim() !== initialName.trim() ||
+      category.trim() !== initialCategory.trim() ||
+      priceText.replace(/[^\d]/g, '') !== initialPrice ||
+      sortOrderText.trim() !== initialSort ||
+      inStock !== initialStock ||
+      imageUrl.trim() !== initialImage.trim()
+    );
+  }, [product, defaultSortOrder, name, category, priceText, sortOrderText, inStock, imageUrl]);
 
   useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
+    const previousHtmlOverflow = document.documentElement.style.overflow;
+    const previousBodyOverflow = document.body.style.overflow;
+    document.documentElement.style.overflow = 'hidden';
     document.body.style.overflow = 'hidden';
 
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -62,10 +111,25 @@ export function ProductFormSheet({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.body.style.overflow = previousOverflow;
+      document.documentElement.style.overflow = previousHtmlOverflow;
+      document.body.style.overflow = previousBodyOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [isBusy, onClose]);
+
+  const focusField = (fieldKey: Exclude<InvalidFieldKey, null>) => {
+    setInvalidField(fieldKey);
+    if (fieldKey === 'imageUrl') {
+      setShowUrlField(true);
+    }
+    window.requestAnimationFrame(() => {
+      const targetEl = document.getElementById(FIELD_ELEMENT_IDS[fieldKey]);
+      targetEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (targetEl instanceof HTMLElement) {
+        targetEl.focus();
+      }
+    });
+  };
 
   const handleFileSelected = async (event: ChangeEvent<HTMLInputElement>) => {
     const selectedFile = event.target.files?.[0];
@@ -75,6 +139,7 @@ export function ProductFormSheet({
     }
 
     setErrorMessage(null);
+    setInvalidField(null);
     setUploadNote(null);
     setIsUploading(true);
 
@@ -99,6 +164,15 @@ export function ProductFormSheet({
     }
   };
 
+  const handleConfirmDelete = async () => {
+    if (!product || !onDelete || isBusy) {
+      return;
+    }
+    setErrorMessage(null);
+    await onDelete(product);
+    onClose();
+  };
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (isBusy) {
@@ -114,31 +188,37 @@ export function ProductFormSheet({
 
     if (!trimmedName) {
       setErrorMessage('Please enter a product name.');
+      focusField('name');
       return;
     }
 
     if (trimmedName.length > 140) {
       setErrorMessage('Product name must be 140 characters or less.');
+      focusField('name');
       return;
     }
 
     if (!trimmedCategory) {
       setErrorMessage('Please enter or pick a category.');
+      focusField('category');
       return;
     }
 
     if (trimmedCategory.length > 60) {
       setErrorMessage('Category must be 60 characters or less.');
+      focusField('category');
       return;
     }
 
     if (!Number.isSafeInteger(parsedPrice) || parsedPrice < 0 || parsedPrice > 100_000_000) {
       setErrorMessage('Enter a valid whole Naira price (0 – 100,000,000).');
+      focusField('price');
       return;
     }
 
     if (!Number.isSafeInteger(parsedSortOrder) || parsedSortOrder < -1000 || parsedSortOrder > 10000) {
       setErrorMessage('Display order must be a whole number between -1000 and 10000.');
+      focusField('sortOrder');
       return;
     }
 
@@ -146,23 +226,28 @@ export function ProductFormSheet({
     if (trimmedUrl) {
       if (trimmedUrl.length > 2048) {
         setErrorMessage('Image URL is too long.');
+        focusField('imageUrl');
         return;
       }
       try {
         const parsed = new URL(trimmedUrl);
         const isLocalDevHttp =
+          import.meta.env.DEV &&
           parsed.protocol === 'http:' &&
           (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1');
         if (parsed.protocol !== 'https:' && !isLocalDevHttp) {
           setErrorMessage('Image URL must start with https://.');
+          focusField('imageUrl');
           return;
         }
       } catch {
         setErrorMessage('Please enter a valid image URL or clear the field.');
+        focusField('imageUrl');
         return;
       }
     }
 
+    setInvalidField(null);
     setErrorMessage(null);
     setIsSaving(true);
 
@@ -203,9 +288,14 @@ export function ProductFormSheet({
     >
       <div
         onClick={() => {
-          if (!isBusy) {
-            onClose();
+          if (isBusy) {
+            return;
           }
+          if (isDirty) {
+            setConfirmDiscard(true);
+            return;
+          }
+          onClose();
         }}
         className="animate-fade-in fixed inset-0 bg-stone-950/50 backdrop-blur-[2px]"
         aria-hidden="true"
@@ -216,34 +306,98 @@ export function ProductFormSheet({
           <span className="h-1 w-9 rounded-full bg-stone-300/90" />
         </div>
 
-        <header className="flex items-center justify-between gap-3 border-b border-stone-200/85 px-5 py-3.5">
+        <header className="flex items-center justify-between gap-2 border-b border-stone-200/85 px-5 py-3">
           <h2
             id="product-form-sheet-title"
-            className="font-display text-lg font-extrabold tracking-[-0.02em] text-stone-950"
+            className="font-display min-w-0 truncate text-lg font-extrabold tracking-[-0.02em] text-stone-950"
           >
             {isEditing ? 'Edit Product' : 'Add New Product'}
           </h2>
 
-          <button
-            id="product-form-close"
-            type="button"
-            disabled={isBusy}
-            onClick={onClose}
-            aria-label="Close product form"
-            className="focus-ring flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-stone-200/80 bg-stone-100/90 text-stone-700 transition-colors hover:bg-stone-200 hover:text-stone-950 disabled:opacity-50"
-          >
-            <svg
-              className="h-5 w-5"
-              viewBox="0 0 20 20"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              aria-hidden="true"
+          <div className="flex shrink-0 items-center gap-2">
+            {isEditing && product && onDelete ? (
+              <button
+                id="product-form-delete-button"
+                type="button"
+                disabled={isBusy}
+                aria-expanded={confirmDelete}
+                onClick={() => {
+                  setConfirmDiscard(false);
+                  setConfirmDelete((current) => !current);
+                }}
+                className="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-bold text-rose-700 transition-colors hover:border-rose-300 hover:bg-rose-100 hover:text-rose-800 disabled:opacity-50"
+              >
+                <svg
+                  className="h-3.5 w-3.5 shrink-0 text-rose-600"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.9"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M4.5 6h11M8 6V4.5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1V6m2 0-.65 9.2a1.5 1.5 0 0 1-1.5 1.3H8.15a1.5 1.5 0 0 1-1.5-1.3L6 6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                <span>Delete</span>
+              </button>
+            ) : null}
+
+            <button
+              id="product-form-close"
+              type="button"
+              disabled={isBusy}
+              onClick={onClose}
+              aria-label="Close product form"
+              className="focus-ring flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-stone-200/80 bg-stone-100/90 text-stone-700 transition-colors hover:bg-stone-200 hover:text-stone-950 disabled:opacity-50"
             >
-              <path d="M5.5 5.5l9 9M14.5 5.5l-9 9" strokeLinecap="round" />
-            </svg>
-          </button>
+              <svg
+                className="h-5 w-5"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden="true"
+              >
+                <path d="M5.5 5.5l9 9M14.5 5.5l-9 9" strokeLinecap="round" />
+              </svg>
+            </button>
+          </div>
         </header>
+
+        {confirmDelete && product ? (
+          <div
+            id="product-form-delete-confirm-bar"
+            role="alert"
+            className="animate-fade-in flex flex-wrap items-center justify-between gap-2 border-b border-rose-200 bg-rose-50 px-5 py-3"
+          >
+            <p className="min-w-0 flex-1 text-xs font-bold text-rose-900">
+              Delete <span className="underline">{product.name}</span> permanently?
+            </p>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                id="product-form-delete-cancel"
+                type="button"
+                disabled={isBusy}
+                onClick={() => setConfirmDelete(false)}
+                className="focus-ring inline-flex min-h-11 items-center rounded-xl border border-stone-200 bg-white px-3.5 text-xs font-semibold text-stone-700 transition-colors hover:bg-stone-100"
+              >
+                Keep
+              </button>
+              <button
+                id="product-form-delete-confirm"
+                type="button"
+                disabled={isBusy}
+                onClick={() => void handleConfirmDelete()}
+                className="focus-ring inline-flex min-h-11 items-center rounded-xl bg-rose-600 px-3.5 text-xs font-bold text-white transition-colors hover:bg-rose-700 disabled:opacity-60"
+              >
+                {isDeleting ? 'Deleting...' : 'Confirm Delete'}
+              </button>
+            </div>
+          </div>
+        ) : null}
 
         <form
           id="admin-product-form"
@@ -251,7 +405,7 @@ export function ProductFormSheet({
           noValidate
           className="flex min-h-0 flex-1 flex-col"
         >
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-5">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
             {/* Photo Upload */}
             <div className="rounded-2xl border border-stone-200/95 bg-stone-50/75 p-3.5">
               <div className="flex items-center gap-3.5">
@@ -358,9 +512,14 @@ export function ProductFormSheet({
                     maxLength={2048}
                     disabled={isBusy}
                     value={imageUrl}
+                    aria-invalid={invalidField === 'imageUrl'}
                     onChange={(event) => {
                       setImageUrl(event.target.value);
                       setFailedPreviewUrl(null);
+                      if (invalidField === 'imageUrl') {
+                        setInvalidField(null);
+                        setErrorMessage(null);
+                      }
                     }}
                     placeholder="https://..."
                     className="input-field h-11 w-full px-3 text-base text-stone-900 sm:text-sm"
@@ -384,7 +543,14 @@ export function ProductFormSheet({
                 required
                 disabled={isBusy}
                 value={name}
-                onChange={(event) => setName(event.target.value)}
+                aria-invalid={invalidField === 'name'}
+                onChange={(event) => {
+                  setName(event.target.value);
+                  if (invalidField === 'name') {
+                    setInvalidField(null);
+                    setErrorMessage(null);
+                  }
+                }}
                 placeholder="e.g. Oud Royale 100ml EDP"
                 className="input-field h-11 w-full px-3.5 text-base text-stone-900 sm:text-sm"
               />
@@ -405,31 +571,55 @@ export function ProductFormSheet({
                 required
                 disabled={isBusy}
                 value={category}
-                onChange={(event) => setCategory(event.target.value)}
-                placeholder="e.g. Eau de Parfum, Perfume Oils, Gift Sets"
+                aria-invalid={invalidField === 'category'}
+                onChange={(event) => {
+                  setCategory(event.target.value);
+                  if (invalidField === 'category') {
+                    setInvalidField(null);
+                    setErrorMessage(null);
+                  }
+                }}
+                placeholder="e.g. Eau de Parfum, Oils"
                 className="input-field h-11 w-full px-3.5 text-base text-stone-900 sm:text-sm"
               />
 
               {existingCategories.length > 0 ? (
-                <div className="no-scrollbar -mx-1 mt-2 flex items-center gap-2 overflow-x-auto px-1 pb-0.5">
-                  {existingCategories.map((existing) => {
-                    const selected = category.trim().toLowerCase() === existing.toLowerCase();
-                    return (
-                      <button
-                        key={existing}
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => setCategory(existing)}
-                        className={`focus-ring inline-flex min-h-11 shrink-0 items-center rounded-full border px-3.5 text-xs font-semibold whitespace-nowrap transition-colors ${
-                          selected
-                            ? 'border-stone-900 bg-stone-900 text-white'
-                            : 'border-stone-200 bg-stone-50 text-stone-700 hover:border-stone-300 hover:text-stone-950'
-                        }`}
-                      >
-                        {existing}
-                      </button>
-                    );
-                  })}
+                <div className="relative -mx-1 mt-2">
+                  <div className="no-scrollbar flex items-center gap-2 overflow-x-auto px-1 pr-8 pb-0.5">
+                    {existingCategories.map((existing) => {
+                      const selected = category.trim().toLowerCase() === existing.toLowerCase();
+                      return (
+                        <button
+                          key={existing}
+                          type="button"
+                          disabled={isBusy}
+                          onClick={(event) => {
+                            setCategory(existing);
+                            if (invalidField === 'category') {
+                              setInvalidField(null);
+                              setErrorMessage(null);
+                            }
+                            event.currentTarget.scrollIntoView({
+                              behavior: 'smooth',
+                              block: 'nearest',
+                              inline: 'center',
+                            });
+                          }}
+                          className={`focus-ring inline-flex min-h-11 shrink-0 items-center rounded-full border px-3.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+                            selected
+                              ? 'border-stone-900 bg-stone-900 text-white'
+                              : 'border-stone-200 bg-stone-50 text-stone-700 hover:border-stone-300 hover:text-stone-950'
+                          }`}
+                        >
+                          {existing}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-linear-to-l from-white to-transparent"
+                  />
                 </div>
               ) : null}
             </div>
@@ -457,11 +647,16 @@ export function ProductFormSheet({
                     pattern="[0-9]*"
                     required
                     disabled={isBusy}
-                    value={priceText}
-                    onChange={(event) =>
-                      setPriceText(event.target.value.replace(/[^\d]/g, '').slice(0, 9))
-                    }
-                    placeholder="45000"
+                    value={formatGroupedDigits(priceText)}
+                    aria-invalid={invalidField === 'price'}
+                    onChange={(event) => {
+                      setPriceText(event.target.value.replace(/[^\d]/g, '').slice(0, 9));
+                      if (invalidField === 'price') {
+                        setInvalidField(null);
+                        setErrorMessage(null);
+                      }
+                    }}
+                    placeholder="45,000"
                     className="input-field font-price h-11 w-full pr-3 pl-7 text-base font-bold text-stone-950 placeholder:font-normal sm:text-sm"
                   />
                 </div>
@@ -485,7 +680,14 @@ export function ProductFormSheet({
                   inputMode="numeric"
                   disabled={isBusy}
                   value={sortOrderText}
-                  onChange={(event) => setSortOrderText(event.target.value)}
+                  aria-invalid={invalidField === 'sortOrder'}
+                  onChange={(event) => {
+                    setSortOrderText(event.target.value);
+                    if (invalidField === 'sortOrder') {
+                      setInvalidField(null);
+                      setErrorMessage(null);
+                    }
+                  }}
                   className="input-field font-price h-11 w-full px-3.5 text-base text-stone-900 sm:text-sm"
                 />
                 <p className="mt-1 text-[11px] text-stone-500">Lower shows first</p>
@@ -521,17 +723,44 @@ export function ProductFormSheet({
                 </span>
               </button>
             </div>
+          </div>
 
-            {errorMessage ? (
+          {confirmDiscard ? (
+            <div
+              role="alert"
+              className="flex items-center justify-between gap-2 border-t border-amber-200 bg-amber-50 px-5 py-2.5 text-xs font-semibold text-amber-950"
+            >
+              <span>Discard unsaved changes?</span>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDiscard(false)}
+                  className="focus-ring inline-flex min-h-10 items-center rounded-xl border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-700"
+                >
+                  Keep Editing
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="focus-ring inline-flex min-h-10 items-center rounded-xl bg-stone-900 px-3 text-xs font-bold text-white"
+                >
+                  Discard
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          {errorMessage ? (
+            <div className="border-t border-rose-200/80 bg-rose-50/95 px-5 py-2.5">
               <p
                 id="product-form-error"
                 role="alert"
-                className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-900"
+                className="text-xs leading-snug font-semibold text-rose-900"
               >
                 {errorMessage}
               </p>
-            ) : null}
-          </div>
+            </div>
+          ) : null}
 
           <footer className="border-t border-stone-200/85 bg-white px-5 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
             <button
